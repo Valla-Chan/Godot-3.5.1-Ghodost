@@ -337,6 +337,12 @@ CanvasItemMaterial::~CanvasItemMaterial() {
 ///////////////////////////////////////////////////////////////////
 #ifdef TOOLS_ENABLED
 
+void CanvasItem::_edit_set_rect(const Rect2 &p_rect) {
+	if (get_script_instance() && get_script_instance()->has_method("_edit_set_rect")) {
+		get_script_instance()->call("_edit_set_rect", p_rect);
+	}
+}
+
 bool CanvasItem::_edit_use_rect() const {
 	if (get_script_instance() && get_script_instance()->has_method("_edit_get_rect")) {
 		return true;
@@ -1249,6 +1255,7 @@ void CanvasItem::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_y_sort_enabled", "enable"), &CanvasItem::set_y_sort_enabled);
 	ClassDB::bind_method(D_METHOD("is_y_sort_enabled"), &CanvasItem::is_y_sort_enabled);
 
+	ClassDB::add_virtual_method(get_class_static(), MethodInfo("_edit_set_rect", PropertyInfo(Variant::RECT2, "rect")));
 	ClassDB::add_virtual_method(get_class_static(), MethodInfo(Variant::RECT2, "_edit_get_rect"));
 	ClassDB::add_virtual_method(get_class_static(), MethodInfo(Variant::BOOL, "_edit_show_rect_handles"));
 

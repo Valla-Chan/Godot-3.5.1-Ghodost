@@ -121,6 +121,12 @@ Size2 Control::_edit_get_scale() const {
 void Control::_edit_set_rect(const Rect2 &p_edit_rect) {
 #ifdef TOOLS_ENABLED
 	ERR_FAIL_COND_MSG(!Engine::get_singleton()->is_editor_hint(), "This function can only be used from editor plugins.");
+
+	if (get_script_instance() && get_script_instance()->has_method("_edit_set_rect")) {
+		get_script_instance()->call("_edit_set_rect", p_edit_rect);
+		return;
+	}
+
 	set_position((get_position() + get_transform().basis_xform(p_edit_rect.position)).snapped(Vector2(1, 1)), CanvasItemEditor::get_singleton()->is_anchors_mode_enabled());
 	set_size(p_edit_rect.size.snapped(Vector2(1, 1)), CanvasItemEditor::get_singleton()->is_anchors_mode_enabled());
 #else

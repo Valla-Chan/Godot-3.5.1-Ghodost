@@ -95,6 +95,11 @@ bool Node2D::_edit_use_rotation() const {
 void Node2D::_edit_set_rect(const Rect2 &p_edit_rect) {
 	ERR_FAIL_COND(!_edit_use_rect());
 
+	if (get_script_instance() && get_script_instance()->has_method("_edit_set_rect")) {
+		get_script_instance()->call("_edit_set_rect", p_edit_rect);
+		return;
+	}
+
 	Rect2 r = _edit_get_rect();
 
 	Vector2 zero_offset;

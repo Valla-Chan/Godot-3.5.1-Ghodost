@@ -279,7 +279,7 @@ public:
 	virtual float _edit_get_rotation() const { return 0.0; };
 
 	// Used to resize/move the node
-	virtual void _edit_set_rect(const Rect2 &p_rect){};
+	virtual void _edit_set_rect(const Rect2 &p_rect);
 	virtual bool _edit_use_rect() const;
 	virtual Rect2 _edit_get_rect() const;
 	virtual bool _edit_show_rect_handles() const;
