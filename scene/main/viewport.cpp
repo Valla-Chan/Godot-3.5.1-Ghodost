@@ -1815,33 +1815,59 @@ Control *Viewport::_gui_find_control_at_pos(CanvasItem *p_node, const Point2 &p_
 	return nullptr;
 }
 
+void Viewport::_gui_try_drop(Vector2 p_pos) {
+	if (gui.drag_data.get_type() != Variant::NIL) {
+		if (gui.mouse_over) {
+			Size2 pos = gui.focus_inv_xform.xform(p_pos);
+
+			_gui_drop(gui.mouse_over, pos, false);
+		} else {
+			_gui_end_drag();
+		}
+	}
+}
+
+void Viewport::_gui_end_drag() {
+	if (gui.drag_data.get_type() != Variant::NIL) {
+		Control *drag_preview = _gui_get_drag_preview();
+		if (drag_preview) {
+			memdelete(drag_preview);
+			gui.drag_preview_id = 0;
+		}
+
+		gui.drag_data = Variant();
+		gui.dragging = false;
+		_propagate_viewport_notification(this, NOTIFICATION_DRAG_END);
+		//change mouse accordingly
+	}
+}
+
 bool Viewport::_gui_drop(Control *p_at_control, Point2 p_at_pos, bool p_just_check) {
-	{ //attempt grab, try parent controls too
-		CanvasItem *ci = p_at_control;
-		while (ci) {
-			Control *control = Object::cast_to<Control>(ci);
-			if (control) {
-				if (control->can_drop_data(p_at_pos, gui.drag_data)) {
-					if (!p_just_check) {
-						control->drop_data(p_at_pos, gui.drag_data);
-					}
-
-					return true;
+	gui.drag_successful = false;
+	CanvasItem *ci = p_at_control;
+	while (ci) {
+		Control *control = Object::cast_to<Control>(ci);
+		if (control) {
+			if (control->can_drop_data(p_at_pos, gui.drag_data)) {
+				if (!p_just_check) {
+					control->drop_data(p_at_pos, gui.drag_data);
+					_gui_end_drag();
 				}
-
-				if (control->data.mouse_filter == Control::MOUSE_FILTER_STOP) {
-					break;
-				}
+				return true;
 			}
 
-			p_at_pos = ci->get_transform().xform(p_at_pos);
-
-			if (ci->is_set_as_toplevel()) {
+			if (control->data.mouse_filter == Control::MOUSE_FILTER_STOP) {
 				break;
 			}
-
-			ci = ci->get_parent_item();
 		}
+
+		p_at_pos = ci->get_transform().xform(p_at_pos);
+
+		if (ci->is_set_as_toplevel()) {
+			break;
+		}
+
+		ci = ci->get_parent_item();
 	}
 
 	return false;
@@ -1980,46 +2006,17 @@ void Viewport::_gui_input_event(Ref<InputEvent> p_event) {
 
 			set_input_as_handled();
 
-			if (gui.drag_data.get_type() != Variant::NIL && mb->get_button_index() == BUTTON_LEFT) {
+			// Drop when mouse button is pressed
+			if (mb->get_button_index() == BUTTON_LEFT) {
 				//alternate drop use (when using force_drag(), as proposed by #5342
-				gui.drag_successful = false;
-				if (gui.mouse_focus) {
-					gui.drag_successful = _gui_drop(gui.mouse_focus, pos, false);
-				}
-
-				gui.drag_data = Variant();
-				gui.dragging = false;
-
-				Control *drag_preview = _gui_get_drag_preview();
-				if (drag_preview) {
-					memdelete(drag_preview);
-					gui.drag_preview_id = 0;
-				}
-				_propagate_viewport_notification(this, NOTIFICATION_DRAG_END);
-				//change mouse accordingly
+				_gui_try_drop(mpos);
 			}
 
 			_gui_cancel_tooltip();
 		} else {
-			if (gui.drag_data.get_type() != Variant::NIL && mb->get_button_index() == BUTTON_LEFT) {
-				gui.drag_successful = false;
-				if (gui.mouse_over) {
-					Size2 pos = mpos;
-					pos = gui.focus_inv_xform.xform(pos);
-
-					gui.drag_successful = _gui_drop(gui.mouse_over, pos, false);
-				}
-
-				Control *drag_preview = _gui_get_drag_preview();
-				if (drag_preview) {
-					memdelete(drag_preview);
-					gui.drag_preview_id = 0;
-				}
-
-				gui.drag_data = Variant();
-				gui.dragging = false;
-				_propagate_viewport_notification(this, NOTIFICATION_DRAG_END);
-				//change mouse accordingly
+			// Drop when mouse button is released
+			if (mb->get_button_index() == BUTTON_LEFT) {
+				_gui_try_drop(mpos);
 			}
 
 			gui.mouse_focus_mask &= ~(1 << (mb->get_button_index() - 1)); //remove from mask
@@ -2094,7 +2091,7 @@ void Viewport::_gui_input_event(Ref<InputEvent> p_event) {
 			gui.drag_accum += mm->get_relative();
 			float len = gui.drag_accum.length();
 			if (len > 10) {
-				{ //attempt grab, try parent controls too
+				{ // Attempt grab, try parent controls too
 					CanvasItem *ci = gui.mouse_focus;
 					while (ci) {
 						Control *control = Object::cast_to<Control>(ci);
@@ -3315,6 +3312,7 @@ void Viewport::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("gui_get_drag_data"), &Viewport::gui_get_drag_data);
 	ClassDB::bind_method(D_METHOD("gui_is_dragging"), &Viewport::gui_is_dragging);
 	ClassDB::bind_method(D_METHOD("gui_is_drag_successful"), &Viewport::gui_is_drag_successful);
+	ClassDB::bind_method(D_METHOD("gui_end_drag"), &Viewport::_gui_end_drag);
 
 	ClassDB::bind_method(D_METHOD("get_modal_stack_top"), &Viewport::get_modal_stack_top);
 

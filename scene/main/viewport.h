@@ -391,6 +391,7 @@ private:
 
 	Vector2 _get_window_offset() const;
 
+	void _gui_try_drop(Vector2 p_pos);
 	bool _gui_drop(Control *p_at_control, Point2 p_at_pos, bool p_just_check);
 
 	friend class Listener;
@@ -557,7 +558,6 @@ public:
 
 	bool gui_has_modal_stack() const;
 
-	Variant gui_get_drag_data() const;
 	Control *get_modal_stack_top() const;
 
 	void gui_reset_canvas_sort_index();
@@ -584,8 +584,10 @@ public:
 	void set_handle_input_locally(bool p_enable);
 	bool is_handling_input_locally() const;
 
+	Variant gui_get_drag_data() const;
 	bool gui_is_dragging() const;
 	bool gui_is_drag_successful() const;
+	void _gui_end_drag();
 
 	Viewport();
 	~Viewport();
