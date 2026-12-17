@@ -169,7 +169,7 @@ private:
 		float skew;
 		Vector2 pivot_offset;
 		bool pivot_lock_center;
-		int pixel_snap_mode;
+		PixelSnapMode pixel_snap_mode;
 
 		bool pending_resize;
 
@@ -403,8 +403,8 @@ public:
 	void set_pivot_center_locked(bool p_centered);
 	bool is_pivot_center_locked() const;
 
-	void set_pixel_snap_mode(int p_snap);
-	int get_pixel_snap_mode() const;
+	void set_pixel_snap_mode(PixelSnapMode p_snap);
+	PixelSnapMode get_pixel_snap_mode() const;
 	bool is_pixel_snap_enabled() const;
 
 
@@ -551,5 +551,6 @@ VARIANT_ENUM_CAST(Control::LayoutPresetMode);
 VARIANT_ENUM_CAST(Control::MouseFilter);
 VARIANT_ENUM_CAST(Control::GrowDirection);
 VARIANT_ENUM_CAST(Control::Anchor);
+VARIANT_ENUM_CAST(Control::PixelSnapMode);
 
 #endif // CONTROL_H

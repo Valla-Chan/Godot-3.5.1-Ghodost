@@ -61,7 +61,7 @@ void BoxContainer::_resort() {
 			continue;
 		}
 
-		Size2i size = c->get_combined_minimum_size().round();
+		Size2i size = c->get_combined_minimum_size();
 		_MinSizeCache msc;
 
 		if (vertical) { /* VERTICAL */

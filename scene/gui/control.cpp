@@ -218,6 +218,9 @@ Size2 Control::get_combined_minimum_size() const {
 	if (!data.minimum_size_valid) {
 		const_cast<Control *>(this)->_update_minimum_size_cache();
 	}
+	if (is_pixel_snap_enabled()) {
+		return data.minimum_size_cache.round();
+	}
 	return data.minimum_size_cache;
 }
 
@@ -2683,12 +2686,13 @@ bool Control::is_pivot_center_locked() const {
 	return data.pivot_lock_center;
 }
 
-void Control::set_pixel_snap_mode(int p_snap) {
+void Control::set_pixel_snap_mode(PixelSnapMode p_snap) {
 	data.pixel_snap_mode = p_snap;
+	update();
 	_size_changed();
 }
 
-int Control::get_pixel_snap_mode() const {
+Control::PixelSnapMode Control::get_pixel_snap_mode() const {
 	return data.pixel_snap_mode;
 }
 
@@ -3060,7 +3064,7 @@ void Control::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::REAL, "rect_skew", PROPERTY_HINT_RANGE, "-89.9,89.9,0.1"), "set_skew_degrees", "get_skew_degrees");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "rect_pivot_offset"), "set_pivot_offset", "get_pivot_offset");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "rect_lock_pivot_to_center"), "set_pivot_center_locked", "is_pivot_center_locked");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "rect_force_pixel_snapping"), "set_force_pixel_snapping", "get_force_pixel_snapping");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "rect_pixel_snap_mode", PROPERTY_HINT_ENUM, "Inherit,Enabled,Disabled"), "set_pixel_snap_mode", "get_pixel_snap_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "rect_clip_content"), "set_clip_contents", "is_clipping_contents");
 
 	ADD_GROUP("Hint", "hint_");
@@ -3160,6 +3164,10 @@ void Control::_bind_methods() {
 
 	BIND_ENUM_CONSTANT(ANCHOR_BEGIN);
 	BIND_ENUM_CONSTANT(ANCHOR_END);
+
+	BIND_ENUM_CONSTANT(PIXEL_SNAP_INHERIT);
+	BIND_ENUM_CONSTANT(PIXEL_SNAP_ENABLED);
+	BIND_ENUM_CONSTANT(PIXEL_SNAP_DISABLED);
 
 	ADD_SIGNAL(MethodInfo("resized"));
 	ADD_SIGNAL(MethodInfo("gui_input", PropertyInfo(Variant::OBJECT, "event", PROPERTY_HINT_RESOURCE_TYPE, "InputEvent")));
