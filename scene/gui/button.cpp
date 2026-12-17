@@ -186,6 +186,21 @@ void Button::_notification(int p_what) {
 				float icon_ofs_region = 0;
 				Point2 style_offset;
 				Size2 icon_size = _icon->get_size();
+
+				if (has_constant("icon_scale")) {
+					icon_size *= get_constant("icon_scale");
+				}
+
+				if (has_constant("icon_size_offset")) {
+					Vector2 scale_ratio;
+					if (icon_size.y == 0 || icon_size.x == 0) {
+						scale_ratio = Vector2(1, 1);
+					} else {
+						scale_ratio = Vector2(icon_size.x / icon_size.y, 1);
+					}
+					icon_size += Vector2(get_constant("icon_size_offset"), get_constant("icon_size_offset")) * scale_ratio;
+				}
+
 				if (icon_align == ALIGN_LEFT) {
 					style_offset.x = style->get_margin(MARGIN_LEFT);
 					if (_internal_margin[MARGIN_LEFT] > 0) {
