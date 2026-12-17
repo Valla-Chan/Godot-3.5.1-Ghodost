@@ -129,6 +129,12 @@ public:
 		PRESET_MODE_KEEP_SIZE
 	};
 
+	enum PixelSnapMode {
+		PIXEL_SNAP_INHERIT = -1,
+		PIXEL_SNAP_ENABLED = 1,
+		PIXEL_SNAP_DISABLED = 0,
+	};
+
 private:
 	struct CComparator {
 		bool operator()(const Control *p_a, const Control *p_b) const {
@@ -163,7 +169,7 @@ private:
 		float skew;
 		Vector2 pivot_offset;
 		bool pivot_lock_center;
-		bool force_pixel_snapping;
+		int pixel_snap_mode;
 
 		bool pending_resize;
 
@@ -397,8 +403,9 @@ public:
 	void set_pivot_center_locked(bool p_centered);
 	bool is_pivot_center_locked() const;
 
-	void set_force_pixel_snapping(bool p_snap);
-	bool get_force_pixel_snapping() const;
+	void set_pixel_snap_mode(int p_snap);
+	int get_pixel_snap_mode() const;
+	bool is_pixel_snap_enabled() const;
 
 
 	void set_scale(const Vector2 &p_scale);
@@ -408,6 +415,8 @@ public:
 
 	void set_theme(const Ref<Theme> &p_theme);
 	Ref<Theme> get_theme() const;
+	Ref<Theme> get_active_theme() const;
+	Ref<Theme> get_project_default_theme() const;
 
 	void set_theme_type_variation(const StringName &p_theme_type);
 	StringName get_theme_type_variation() const;

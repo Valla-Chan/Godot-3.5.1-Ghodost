@@ -58,7 +58,8 @@ void ProgressBar::_notification(int p_what) {
 		float r = get_as_ratio();
 		int mp = fg->get_minimum_size().width;
 		float p = r * (get_size().width - mp);
-		if (get_force_pixel_snapping()) {
+		// WHen pixel snap is enabled, round the progress to the nearest pixel.
+		if (is_pixel_snap_enabled()) {
 			p = round(p);
 		}
 		if (p > 0) {

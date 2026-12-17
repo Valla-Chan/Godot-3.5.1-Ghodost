@@ -481,7 +481,7 @@ void Control::_update_canvas_item_transform() {
 	xform[2] += get_position() + get_offset();
 
 	// We use a little workaround to avoid flickering when moving the pivot with _edit_set_pivot()
-	if (is_inside_tree() && Math::abs(Math::sin(data.rotation * 4.0f)) < 0.00001f && (get_viewport()->is_snap_controls_to_pixels_enabled() || data.force_pixel_snapping)) {
+	if (is_inside_tree() && Math::abs(Math::sin(data.rotation * 4.0f)) < 0.00001f && is_pixel_snap_enabled()) {
 		xform[2] = xform[2].round();
 	}
 
@@ -1216,7 +1216,7 @@ void Control::_size_changed() {
 	Point2 new_pos_cache;
 	Size2 new_size_cache;
 
-	if (data.force_pixel_snapping || (get_viewport() && get_viewport()->is_snap_controls_to_pixels_enabled())) {
+	if (is_pixel_snap_enabled()) {
 		new_pos_cache = Point2(margin_pos[0], margin_pos[1]).round();
 		new_size_cache = Point2(margin_pos[2], margin_pos[3]).round() - new_pos_cache;
 	} else {
@@ -2206,6 +2206,51 @@ Ref<Theme> Control::get_theme() const {
 	return data.theme;
 }
 
+Ref<Theme> Control::get_active_theme() const {
+	if (data.theme.is_valid()) {
+		return data.theme;
+	}
+
+	StringName type = get_class_name();
+
+	// look for parent themes
+	Control *theme_owner = data.theme_owner;
+
+	while (theme_owner) {
+		StringName class_name = type;
+
+		while (class_name != StringName()) {
+			if (theme_owner->data.theme.is_valid()) {
+				return theme_owner->data.theme;
+			}
+
+			class_name = ClassDB::get_parent_class_nocheck(class_name);
+		}
+
+		Control *parent = Object::cast_to<Control>(theme_owner->get_parent());
+
+		if (parent) {
+			theme_owner = parent->data.theme_owner;
+		} else {
+			theme_owner = nullptr;
+		}
+	}
+
+	if (Theme::get_project_default().is_valid()) {
+		return Theme::get_project_default();
+	}
+
+	return Theme::get_default();
+}
+
+Ref<Theme> Control::get_project_default_theme() const {
+	if (Theme::get_project_default().is_valid()) {
+		return Theme::get_project_default();
+	}
+
+	return Theme::get_default();
+}
+
 void Control::set_theme_type_variation(const StringName &p_theme_type) {
 	data.theme_type_variation = p_theme_type;
 	_propagate_theme_changed(this, data.theme_owner);
@@ -2638,14 +2683,19 @@ bool Control::is_pivot_center_locked() const {
 	return data.pivot_lock_center;
 }
 
-void Control::set_force_pixel_snapping(bool p_snap) {
-	data.force_pixel_snapping = p_snap;
+void Control::set_pixel_snap_mode(int p_snap) {
+	data.pixel_snap_mode = p_snap;
 	_size_changed();
 }
 
-bool Control::get_force_pixel_snapping() const {
-	return data.force_pixel_snapping;
+int Control::get_pixel_snap_mode() const {
+	return data.pixel_snap_mode;
 }
+
+bool Control::is_pixel_snap_enabled() const {
+	return data.pixel_snap_mode == PIXEL_SNAP_ENABLED || (data.pixel_snap_mode == PIXEL_SNAP_INHERIT && (get_viewport() && get_viewport()->is_snap_controls_to_pixels_enabled()));
+}
+
 
 
 void Control::set_pivot_offset(const Vector2 &p_pivot) {
@@ -2702,10 +2752,6 @@ Control *Control::get_root_parent_control() const {
 	}
 
 	return const_cast<Control *>(root);
-}
-
-bool Control::should_snap_to_pixel() const {
-	return data.force_pixel_snapping || (get_viewport() && get_viewport()->is_snap_controls_to_pixels_enabled());
 }
 
 void Control::set_block_minimum_size_adjust(bool p_block) {
@@ -2866,8 +2912,9 @@ void Control::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_pivot_offset"), &Control::get_pivot_offset);
 	ClassDB::bind_method(D_METHOD("set_pivot_center_locked", "centered"), &Control::set_pivot_center_locked);
 	ClassDB::bind_method(D_METHOD("is_pivot_center_locked"), &Control::is_pivot_center_locked);
-	ClassDB::bind_method(D_METHOD("set_force_pixel_snapping", "centered"), &Control::set_force_pixel_snapping);
-	ClassDB::bind_method(D_METHOD("get_force_pixel_snapping"), &Control::get_force_pixel_snapping);
+	ClassDB::bind_method(D_METHOD("set_pixel_snap_mode", "snap_mode"), &Control::set_pixel_snap_mode);
+	ClassDB::bind_method(D_METHOD("get_pixel_snap_mode"), &Control::get_pixel_snap_mode);
+	ClassDB::bind_method(D_METHOD("is_pixel_snap_enabled"), &Control::is_pixel_snap_enabled);
 
 	ClassDB::bind_method(D_METHOD("set_h_size_flags", "flags"), &Control::set_h_size_flags);
 	ClassDB::bind_method(D_METHOD("get_h_size_flags"), &Control::get_h_size_flags);
@@ -2880,6 +2927,8 @@ void Control::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("set_theme", "theme"), &Control::set_theme);
 	ClassDB::bind_method(D_METHOD("get_theme"), &Control::get_theme);
+	ClassDB::bind_method(D_METHOD("get_active_theme"), &Control::get_active_theme);
+	ClassDB::bind_method(D_METHOD("get_project_default_theme"), &Control::get_project_default_theme);
 
 	ClassDB::bind_method(D_METHOD("set_theme_type_variation", "theme_type"), &Control::set_theme_type_variation);
 	ClassDB::bind_method(D_METHOD("get_theme_type_variation"), &Control::get_theme_type_variation);
@@ -3129,7 +3178,7 @@ void Control::_bind_methods() {
 Control::Control() {
 	data.size_locked = false;
 	data.pivot_lock_center = false;
-	data.force_pixel_snapping = false;
+	data.pixel_snap_mode = PIXEL_SNAP_INHERIT;
 
 	data.parent = nullptr;
 
