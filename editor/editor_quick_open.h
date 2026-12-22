@@ -33,21 +33,37 @@
 
 #include "core/pair.h"
 #include "editor_file_system.h"
+#include "scene/audio/audio_stream_player.h"
+#include "scene/gui/color_rect.h"
 #include "scene/gui/dialogs.h"
 #include "scene/gui/tree.h"
 #include "scene/gui/texture_rect.h"
+#include "scene/gui/tool_button.h"
+#include "servers/audio/audio_stream.h"
 
 class EditorQuickOpen : public ConfirmationDialog {
 	GDCLASS(EditorQuickOpen, ConfirmationDialog);
 
 	TextureRect *img_preview;
+	ColorRect *waveform_preview;
 	LineEdit *search_box;
 	Tree *search_options;
+	AudioStreamPlayer *audio_player;
+	Control *audio_controls;
+	ToolButton *play_button;
+	ToolButton *stop_button;
+	Ref<AudioStream> audio_stream;
 	StringName base_type;
 	StringName ei;
 	StringName ot;
 
 	void _update_search();
+	bool _is_audio_filter() const;
+	void _draw_audio_preview();
+	void _play_audio();
+	void _stop_audio();
+	void _audio_finished();
+	void _preview_changed(ObjectID p_id);
 
 	void _sbox_input(const Ref<InputEvent> &p_ie);
 	void _parse_fs(EditorFileSystemDirectory *efsd, Vector<Pair<String, Ref<Texture>>> &list);

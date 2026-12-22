@@ -30,6 +30,8 @@
 
 #include "editor_quick_open.h"
 #include "core/io/image_loader.h"
+#include "core/io/resource_loader.h"
+#include "editor/audio_stream_preview.h"
 #include "scene/gui/center_container.h"
 
 #include "core/os/keyboard.h"
@@ -37,6 +39,8 @@
 void EditorQuickOpen::popup_dialog(const StringName &p_base, bool p_enable_multi, bool p_dontclear) {
 	base_type = p_base;
 	img_preview->set_visible(base_type == "Texture");
+	waveform_preview->set_visible(_is_audio_filter());
+	audio_controls->set_visible(_is_audio_filter());
 
 	search_options->set_select_mode(p_enable_multi ? Tree::SELECT_MULTI : Tree::SELECT_SINGLE);
 	popup_centered_ratio(0.4);
@@ -49,6 +53,16 @@ void EditorQuickOpen::popup_dialog(const StringName &p_base, bool p_enable_multi
 
 	search_box->grab_focus();
 	_update_search();
+}
+
+bool EditorQuickOpen::_is_audio_filter() const {
+	Vector<String> base_types = String(base_type).split(",", false);
+	for (int i = 0; i < base_types.size(); i++) {
+		if (base_types[i] == "AudioStream" || ClassDB::is_parent_class(base_types[i], "AudioStream")) {
+			return true;
+		}
+	}
+	return false;
 }
 
 String EditorQuickOpen::get_selected() const {
@@ -221,9 +235,14 @@ void EditorQuickOpen::_update_search() {
 	EditorFileSystemDirectory *efsd = EditorFileSystem::get_singleton()->get_filesystem();
 	Vector<Pair<String, Ref<Texture>>> list;
 
-	// clear texture
+	_stop_audio();
+	audio_stream.unref();
+	audio_player->set_stream(Ref<AudioStream>());
+	play_button->set_disabled(true);
+	stop_button->set_disabled(true);
 	img_preview->set_texture(Ref<Texture>());
 	img_preview->update();
+	waveform_preview->update();
 
 	_parse_fs(efsd, list);
 	list = _sort_fs(list);
@@ -242,6 +261,7 @@ void EditorQuickOpen::_update_search() {
 	}
 
 	get_ok()->set_disabled(root->get_children() == nullptr);
+	_selected();
 }
 
 void EditorQuickOpen::_selected_multi(TreeItem *p_current, int p_column = 0, bool p_selected = true) {
@@ -251,10 +271,96 @@ void EditorQuickOpen::_selected_multi(TreeItem *p_current, int p_column = 0, boo
 void EditorQuickOpen::_selected() {
 	TreeItem *ti = search_options->get_selected();
 	if (!ti) {
+		_stop_audio();
+		audio_stream.unref();
+		audio_player->set_stream(Ref<AudioStream>());
+		play_button->set_disabled(true);
+		stop_button->set_disabled(true);
+		img_preview->set_texture(Ref<Texture>());
+		waveform_preview->update();
 		return;
 	}
+
+	if (_is_audio_filter()) {
+		_stop_audio();
+		img_preview->set_texture(Ref<Texture>());
+		RES resource = ResourceLoader::load("res://" + ti->get_text(0));
+		AudioStream *stream = Object::cast_to<AudioStream>(resource.ptr());
+		audio_stream = stream ? Ref<AudioStream>(stream) : Ref<AudioStream>();
+		audio_player->set_stream(audio_stream);
+		play_button->set_disabled(audio_stream.is_null());
+		stop_button->set_disabled(audio_stream.is_null());
+		waveform_preview->update();
+		return;
+	}
+
+	_stop_audio();
+	audio_stream.unref();
+	audio_player->set_stream(Ref<AudioStream>());
+	play_button->set_disabled(true);
+	stop_button->set_disabled(true);
 	img_preview->set_texture(ti->get_icon(0));
 	img_preview->update();
+}
+
+void EditorQuickOpen::_draw_audio_preview() {
+	if (audio_stream.is_null()) {
+		return;
+	}
+
+	AudioStreamPreviewGenerator *preview_generator = AudioStreamPreviewGenerator::get_singleton();
+	if (!preview_generator) {
+		return;
+	}
+	Ref<AudioStreamPreview> preview = preview_generator->generate_preview(audio_stream);
+	if (preview.is_null() || preview->get_length() <= 0) {
+		return;
+	}
+
+	Size2 size = waveform_preview->get_size();
+	int width = int(size.width);
+	if (width <= 0 || size.height <= 0) {
+		return;
+	}
+
+	float preview_length = preview->get_length();
+	Color color = get_color("contrast_color_2", "Editor");
+	for (int x = 0; x < width; x++) {
+		float time_from = x * preview_length / width;
+		float time_to = (x + 1) * preview_length / width;
+		float max = preview->get_max(time_from, time_to) * 0.5 + 0.5;
+		float min = preview->get_min(time_from, time_to) * 0.5 + 0.5;
+		waveform_preview->draw_line(Point2(x, min * size.height), Point2(x, max * size.height), color);
+	}
+}
+
+void EditorQuickOpen::_play_audio() {
+	if (audio_player->is_playing()) {
+		_stop_audio();
+	} else if (audio_stream.is_valid()) {
+		audio_player->set_stream(audio_stream);
+		audio_player->play();
+		play_button->set_icon(get_icon("Pause", "EditorIcons"));
+	}
+}
+
+void EditorQuickOpen::_stop_audio() {
+	if (audio_player) {
+		audio_player->stop();
+	}
+	if (play_button) {
+		play_button->set_icon(get_icon("MainPlay", "EditorIcons"));
+	}
+}
+
+void EditorQuickOpen::_audio_finished() {
+	play_button->set_icon(get_icon("MainPlay", "EditorIcons"));
+}
+
+void EditorQuickOpen::_preview_changed(ObjectID p_id) {
+	if (audio_stream.is_valid() && audio_stream->get_instance_id() == p_id) {
+		waveform_preview->update();
+	}
 }
 
 void EditorQuickOpen::_confirmed() {
@@ -263,6 +369,7 @@ void EditorQuickOpen::_confirmed() {
 		return;
 	}
 	emit_signal("quick_open");
+	_stop_audio();
 	hide();
 }
 
@@ -277,6 +384,20 @@ void EditorQuickOpen::_notification(int p_what) {
 		}
 		case NOTIFICATION_THEME_CHANGED: {
 			search_box->set_right_icon(get_icon("Search", "EditorIcons"));
+			waveform_preview->set_frame_color(get_color("dark_color_2", "Editor"));
+			play_button->set_icon(get_icon("MainPlay", "EditorIcons"));
+			stop_button->set_icon(get_icon("Stop", "EditorIcons"));
+		} break;
+		case NOTIFICATION_READY: {
+			AudioStreamPreviewGenerator *preview_generator = AudioStreamPreviewGenerator::get_singleton();
+			if (preview_generator && !preview_generator->is_connected("preview_updated", this, "_preview_changed")) {
+				preview_generator->connect("preview_updated", this, "_preview_changed");
+			}
+		} break;
+		case NOTIFICATION_VISIBILITY_CHANGED: {
+			if (!is_visible_in_tree()) {
+				_stop_audio();
+			}
 		} break;
 		case NOTIFICATION_EXIT_TREE: {
 			disconnect("confirmed", this, "_confirmed");
@@ -291,6 +412,11 @@ StringName EditorQuickOpen::get_base_type() const {
 void EditorQuickOpen::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("_text_changed"), &EditorQuickOpen::_text_changed);
 	ClassDB::bind_method(D_METHOD("_selected"), &EditorQuickOpen::_selected);
+	ClassDB::bind_method(D_METHOD("_draw_audio_preview"), &EditorQuickOpen::_draw_audio_preview);
+	ClassDB::bind_method(D_METHOD("_play_audio"), &EditorQuickOpen::_play_audio);
+	ClassDB::bind_method(D_METHOD("_stop_audio"), &EditorQuickOpen::_stop_audio);
+	ClassDB::bind_method(D_METHOD("_audio_finished"), &EditorQuickOpen::_audio_finished);
+	ClassDB::bind_method(D_METHOD("_preview_changed"), &EditorQuickOpen::_preview_changed);
 	//ClassDB::bind_method(D_METHOD("_selected_multi", "item", "column", "selected"), &EditorQuickOpen::_selected_multi, DEFVAL(0), DEFVAL(true));
 	ClassDB::bind_method(D_METHOD("_confirmed"), &EditorQuickOpen::_confirmed);
 	ClassDB::bind_method(D_METHOD("_sbox_input"), &EditorQuickOpen::_sbox_input);
@@ -301,6 +427,7 @@ void EditorQuickOpen::_bind_methods() {
 EditorQuickOpen::EditorQuickOpen() {
 	VBoxContainer *vbc = memnew(VBoxContainer);
 	HBoxContainer *hbc = memnew(HBoxContainer);
+	VBoxContainer *preview_vbox = memnew(VBoxContainer);
 	add_child(vbc);
 
 
@@ -313,12 +440,43 @@ EditorQuickOpen::EditorQuickOpen() {
 	hbc->set_v_size_flags(SIZE_EXPAND_FILL);
 	vbc->add_child(hbc);
 
+	preview_vbox->set_h_size_flags(SIZE_FILL);
+	hbc->add_child(preview_vbox);
 	img_preview = memnew(TextureRect);
 	img_preview->set_custom_minimum_size(Size2(128, 128));
 	img_preview->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
 	img_preview->set_h_size_flags(SIZE_FILL);
 	img_preview->set_v_size_flags(SIZE_FILL);
-	hbc->add_child(img_preview);
+	preview_vbox->add_child(img_preview);
+
+	waveform_preview = memnew(ColorRect);
+	waveform_preview->set_custom_minimum_size(Size2(128, 100));
+	waveform_preview->set_v_size_flags(SIZE_EXPAND_FILL);
+	waveform_preview->connect("draw", this, "_draw_audio_preview");
+	waveform_preview->hide();
+	preview_vbox->add_child(waveform_preview);
+
+	HBoxContainer *audio_controls_container = memnew(HBoxContainer);
+	audio_controls_container->set_alignment(BoxContainer::ALIGN_CENTER);
+	audio_controls_container->hide();
+	preview_vbox->add_child(audio_controls_container);
+	audio_controls = audio_controls_container;
+
+	play_button = memnew(ToolButton);
+	play_button->set_focus_mode(Control::FOCUS_NONE);
+	play_button->set_disabled(true);
+	play_button->connect("pressed", this, "_play_audio");
+	audio_controls_container->add_child(play_button);
+
+	stop_button = memnew(ToolButton);
+	stop_button->set_focus_mode(Control::FOCUS_NONE);
+	stop_button->set_disabled(true);
+	stop_button->connect("pressed", this, "_stop_audio");
+	audio_controls_container->add_child(stop_button);
+
+	audio_player = memnew(AudioStreamPlayer);
+	audio_player->connect("finished", this, "_audio_finished");
+	add_child(audio_player);
 
 	VBoxContainer *tree_vbox = memnew(VBoxContainer);
 	tree_vbox->set_h_size_flags(SIZE_EXPAND_FILL);
