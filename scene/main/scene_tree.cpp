@@ -1104,7 +1104,7 @@ void SceneTree::_call_input_pause(const StringName &p_group, const StringName &p
 			continue;
 		}
 
-		if (!n->can_process()) {
+		if (!n->can_process() || !n->_can_process_input()) {
 			continue;
 		}
 

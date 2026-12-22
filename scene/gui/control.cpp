@@ -2282,7 +2282,7 @@ void Control::_update_process_unhandled_gui_input() {
 		return;
 	}
 
-	if (data.unhandled_gui_input && is_visible_in_tree()) {
+	if (data.unhandled_gui_input && _can_process_input() && is_visible_in_tree()) {
 		add_to_group("_vp_unhandled_gui_input" + itos(get_viewport()->get_instance_id()));
 	} else if (is_in_group("_vp_unhandled_gui_input" + itos(get_viewport()->get_instance_id()))) {
 		remove_from_group("_vp_unhandled_gui_input" + itos(get_viewport()->get_instance_id()));

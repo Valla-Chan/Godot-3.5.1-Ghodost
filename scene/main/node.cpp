@@ -45,6 +45,7 @@
 #include "editor/editor_settings.h"
 #endif
 
+VARIANT_ENUM_CAST(Node::InputMode);
 VARIANT_ENUM_CAST(Node::ProcessMode);
 VARIANT_ENUM_CAST(Node::PhysicsInterpolationMode);
 
@@ -848,6 +849,29 @@ bool Node::can_process_notification(int p_what) const {
 	}
 
 	return true;
+}
+
+void Node::set_input_mode(InputMode p_mode) {
+	if (p_mode == data.input_mode) {
+		return;
+	}
+	data.input_mode = p_mode;
+}
+
+Node::InputMode Node::get_input_mode() const {
+	return data.input_mode;
+}
+
+bool Node::_can_process_input() const {
+	if (data.input_mode == INPUT_MODE_INHERIT) {
+		if (!get_parent()) {
+			return true;
+		} else {
+			return get_parent()->_can_process_input();
+		}
+	} else {
+		return data.input_mode == INPUT_MODE_ENABLED;
+	}
 }
 
 bool Node::can_process() const {
@@ -3239,6 +3263,9 @@ void Node::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("print_stray_nodes"), &Node::_print_stray_nodes);
 	ClassDB::bind_method(D_METHOD("get_position_in_parent"), &Node::get_position_in_parent);
 
+	ClassDB::bind_method(D_METHOD("set_input_mode", "mode"), &Node::set_input_mode);
+	ClassDB::bind_method(D_METHOD("get_input_mode"), &Node::get_input_mode);
+
 	ClassDB::bind_method(D_METHOD("set_display_folded", "fold"), &Node::set_display_folded);
 	ClassDB::bind_method(D_METHOD("is_displayed_folded"), &Node::is_displayed_folded);
 
@@ -3374,6 +3401,10 @@ void Node::_bind_methods() {
 	BIND_ENUM_CONSTANT(DUPLICATE_USE_INSTANCING);
 	BIND_ENUM_CONSTANT(DUPLICATE_CHILDREN);
 
+	BIND_ENUM_CONSTANT(INPUT_MODE_INHERIT);
+	BIND_ENUM_CONSTANT(INPUT_MODE_ENABLED);
+	BIND_ENUM_CONSTANT(INPUT_MODE_DISABLED);
+
 	ADD_SIGNAL(MethodInfo("visgroup_hidden_changed"));
 	ADD_SIGNAL(MethodInfo("ready"));
 	ADD_SIGNAL(MethodInfo("renamed"));
@@ -3400,6 +3431,7 @@ void Node::_bind_methods() {
 	ADD_GROUP("Process", "process_");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "suppress_tree_exit_signal", PROPERTY_HINT_NONE, "Suppress,Allow", PROPERTY_USAGE_NOEDITOR), "set_suppress_tree_exit_signal", "get_suppress_tree_exit_signal");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "physics_interpolation_mode", PROPERTY_HINT_ENUM, "Inherit,Off,On"), "set_physics_interpolation_mode", "get_physics_interpolation_mode");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "input_mode", PROPERTY_HINT_ENUM, "Inherit,Enabled,Disabled"), "set_input_mode", "get_input_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "process_mode", PROPERTY_HINT_ENUM, "Inherit,Pausable,WhenPaused,Always,Disabled"), "set_process_mode", "get_process_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "process_priority"), "set_process_priority", "get_process_priority");
 
@@ -3458,6 +3490,7 @@ Node::Node() {
 	data.unhandled_input = false;
 	data.unhandled_key_input = false;
 	data.process_mode = PROCESS_MODE_INHERIT;
+	data.input_mode = INPUT_MODE_INHERIT;
 	data.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_INHERIT;
 	data.process_owner = nullptr;
 	data.network_master = 1; //server by default

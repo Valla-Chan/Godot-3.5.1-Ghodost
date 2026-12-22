@@ -60,6 +60,12 @@ public:
 		PROCESS_MODE_DISABLED, // never process
 	};
 
+	enum InputMode {
+		INPUT_MODE_INHERIT, // same as parent node
+		INPUT_MODE_ENABLED, // process input
+		INPUT_MODE_DISABLED, // don't process input
+	};
+
 	enum PhysicsInterpolationMode : unsigned int {
 
 		PHYSICS_INTERPOLATION_MODE_INHERIT,
@@ -134,6 +140,8 @@ private:
 		Node *process_owner = nullptr;
 
 		Node *pause_owner;
+
+		InputMode input_mode; // = INPUT_MODE_INHERIT;
 
 		int network_master;
 		Map<StringName, MultiplayerAPI::RPCMode> rpc_methods;
@@ -470,6 +478,10 @@ public:
 	ProcessMode get_process_mode() const;
 	bool can_process() const;
 	bool can_process_notification(int p_what) const;
+
+	void set_input_mode(InputMode p_mode);
+	InputMode get_input_mode() const;
+	bool _can_process_input() const;
 
 	void set_physics_interpolation_mode(PhysicsInterpolationMode p_mode);
 	PhysicsInterpolationMode get_physics_interpolation_mode() const { return data.physics_interpolation_mode; }
