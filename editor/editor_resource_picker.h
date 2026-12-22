@@ -44,6 +44,7 @@ class EditorResourcePicker : public HBoxContainer {
 	static HashMap<StringName, List<StringName>> allowed_types_cache;
 
 	String base_type;
+	bool base_type_exact = false;
 	RES edited_resource;
 
 	bool editable = true;
@@ -92,6 +93,7 @@ class EditorResourcePicker : public HBoxContainer {
 	void _get_allowed_types(bool p_with_convert, Set<String> *p_vector) const;
 	bool _is_drop_valid(const Dictionary &p_drag_data) const;
 	bool _is_type_valid(const String p_type_name, Set<String> p_allowed_types) const;
+	void _set_base_type(const String &p_base_type, bool p_exact);
 
 	Variant get_drag_data_fw(const Point2 &p_point, Control *p_from);
 	bool can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from) const;
@@ -105,6 +107,7 @@ public:
 	static void clear_caches();
 
 	void set_base_type(const String &p_base_type);
+	void set_base_type_exact(const String &p_base_type);
 	String get_base_type() const;
 	Vector<String> get_allowed_types() const;
 

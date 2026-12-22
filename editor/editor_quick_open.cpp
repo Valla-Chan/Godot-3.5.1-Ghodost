@@ -32,12 +32,14 @@
 #include "core/io/image_loader.h"
 #include "core/io/resource_loader.h"
 #include "editor/audio_stream_preview.h"
+#include "editor_node.h"
 #include "scene/gui/center_container.h"
 
 #include "core/os/keyboard.h"
 
-void EditorQuickOpen::popup_dialog(const StringName &p_base, bool p_enable_multi, bool p_dontclear) {
+void EditorQuickOpen::popup_dialog(const StringName &p_base, bool p_enable_multi, bool p_dontclear, bool p_exact_type_match) {
 	base_type = p_base;
+	exact_type_match = p_exact_type_match;
 	img_preview->set_visible(base_type == "Texture");
 	waveform_preview->set_visible(_is_audio_filter());
 	audio_controls->set_visible(_is_audio_filter());
@@ -56,9 +58,13 @@ void EditorQuickOpen::popup_dialog(const StringName &p_base, bool p_enable_multi
 }
 
 bool EditorQuickOpen::_is_audio_filter() const {
+	if (exact_type_match) {
+		return false;
+	}
+
 	Vector<String> base_types = String(base_type).split(",", false);
 	for (int i = 0; i < base_types.size(); i++) {
-		if (base_types[i] == "AudioStream" || ClassDB::is_parent_class(base_types[i], "AudioStream")) {
+		if (EditorNode::get_editor_data().class_equals_or_inherits(base_types[i], "AudioStream")) {
 			return true;
 		}
 	}
@@ -155,11 +161,20 @@ void EditorQuickOpen::_parse_fs(EditorFileSystemDirectory *efsd, Vector<Pair<Str
 		for (int j = 0; j < base_types.size(); j++) {
 
 			// TODO: this is a bit slow to run, but i can't find any other way to do it.
-			bool valid = ClassDB::is_parent_class(file_type, base_types[j]);
-			if (!valid) {
+			bool valid = exact_type_match ? file_type == base_types[j] : EditorNode::get_editor_data().class_equals_or_inherits(file_type, base_types[j]);
+			if (exact_type_match && file_type == "Resource" && ResourceLoader::get_resource_type(efsd->get_file_path(i)) == "Resource") {
+				RES resource = ResourceLoader::load(efsd->get_file_path(i));
+				if (resource.is_null()) {
+					valid = false;
+				} else if (resource->get_script_class_name() != StringName()) {
+					valid = base_types.find(resource->get_script_class_name()) != -1;
+				} else {
+					valid = base_types[j] == "Resource";
+				}
+			} else if (!exact_type_match && !valid) {
 				if (!ClassDB::class_exists(base_types[j]) && ResourceLoader::get_resource_type(efsd->get_file_path(i)) == "Resource") {
 					auto res = ResourceLoader::load(efsd->get_file_path(i));
-					valid = res->get_script_class_name() == base_types[j];
+					valid = res.is_valid() && res->get_script_class_name() == base_types[j];
 				}
 			}
 			if (valid) { // && search_text.is_subsequence_ofi(file)

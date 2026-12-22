@@ -509,6 +509,7 @@ Error ResourceInteractiveLoaderText::poll() {
 			if (assign != String()) {
 				if (do_assign) {
 					res->set(assign, value);
+					res->set_property_from_serialization(assign);
 				}
 				//it's assignment
 			} else if (next_tag.name != String()) {
@@ -572,6 +573,7 @@ Error ResourceInteractiveLoaderText::poll() {
 
 			if (assign != String()) {
 				resource->set(assign, value);
+				resource->set_property_from_serialization(assign);
 				//it's assignment
 			} else if (next_tag.name != String()) {
 				error = ERR_FILE_CORRUPT;

@@ -135,11 +135,17 @@ void EditorResourcePicker::_file_selected(const String &p_path) {
 			}
 		}
 
-		for (int i = 0; i < base_type.get_slice_count(","); i++) {
-			String base = base_type.get_slice(",", i);
-			if (EditorNode::get_editor_data().class_equals_or_inherits(res_type, base)) {
-				any_type_matches = true;
-				break;
+		if (base_type_exact) {
+			Set<String> allowed_types;
+			_get_allowed_types(false, &allowed_types);
+			any_type_matches = _is_type_valid(res_type, allowed_types);
+		} else {
+			for (int i = 0; i < base_type.get_slice_count(","); i++) {
+				String base = base_type.get_slice(",", i);
+				if (EditorNode::get_editor_data().class_equals_or_inherits(res_type, base)) {
+					any_type_matches = true;
+					break;
+				}
 			}
 		}
 
@@ -205,12 +211,18 @@ void EditorResourcePicker::_update_menu_items() {
 		if (base_type == "") {
 			paste_valid = true;
 		} else {
-			for (int i = 0; i < base_type.get_slice_count(","); i++) {
-				StringName script_name = ScriptServer::get_global_class_name(cb->get_path());
-				StringName class_name = script_name != StringName() ? script_name : StringName(cb->get_class());
-				if (EditorNode::get_editor_data().class_equals_or_inherits(class_name, base_type.get_slice(",", i))) {
-					paste_valid = true;
-					break;
+			StringName script_name = ScriptServer::get_global_class_name(cb->get_path());
+			StringName class_name = script_name != StringName() ? script_name : StringName(cb->get_class());
+			if (base_type_exact) {
+				Set<String> allowed_types;
+				_get_allowed_types(false, &allowed_types);
+				paste_valid = _is_type_valid(class_name, allowed_types);
+			} else {
+				for (int i = 0; i < base_type.get_slice_count(","); i++) {
+					if (EditorNode::get_editor_data().class_equals_or_inherits(class_name, base_type.get_slice(",", i))) {
+						paste_valid = true;
+						break;
+					}
 				}
 			}
 		}
@@ -279,7 +291,7 @@ void EditorResourcePicker::_edit_menu_cbk(int p_which) {
 				quick_open->connect("quick_open", this, "_file_quick_selected");
 			}
 
-			quick_open->popup_dialog(base_type);
+			quick_open->popup_dialog(base_type, false, false, base_type_exact);
 			quick_open->set_title(TTR("Resource"));
 		} break;
 
@@ -529,6 +541,13 @@ void EditorResourcePicker::_get_allowed_types(bool p_with_convert, Set<String> *
 	Vector<String> allowed_types = base_type.split(",",false);
 	int size = allowed_types.size();
 
+	if (base_type_exact) {
+		for (int i = 0; i < size; i++) {
+			p_vector->insert(allowed_types[i].strip_edges());
+		}
+		return;
+	}
+
 	List<StringName> global_classes;
 	ScriptServer::get_global_class_list(&global_classes);
 
@@ -638,7 +657,10 @@ bool EditorResourcePicker::_is_drop_valid(const Dictionary &p_drag_data) const {
 bool EditorResourcePicker::_is_type_valid(const String p_type_name, Set<String> p_allowed_types) const {
 	for (Set<String>::Element *E = p_allowed_types.front(); E; E = E->next()) {
 		String at = E->get().strip_edges();
-		if (p_type_name == at || (ClassDB::class_exists(p_type_name) && ClassDB::is_parent_class(p_type_name, at)) || EditorNode::get_editor_data().script_class_is_parent(p_type_name, at)) {
+		if (p_type_name == at) {
+			return true;
+		}
+		if (!base_type_exact && ((ClassDB::class_exists(p_type_name) && ClassDB::is_parent_class(p_type_name, at)) || EditorNode::get_editor_data().script_class_is_parent(p_type_name, at))) {
 			return true;
 		}
 	}
@@ -787,7 +809,16 @@ void EditorResourcePicker::_notification(int p_what) {
 }
 
 void EditorResourcePicker::set_base_type(const String &p_base_type) {
+	_set_base_type(p_base_type, false);
+}
+
+void EditorResourcePicker::set_base_type_exact(const String &p_base_type) {
+	_set_base_type(p_base_type, true);
+}
+
+void EditorResourcePicker::_set_base_type(const String &p_base_type, bool p_exact) {
 	base_type = p_base_type;
+	base_type_exact = p_exact;
 
 	// There is a possibility that the new base type is conflicting with the existing value.
 	// Keep the value, but warn the user that there is a potential mistake.

@@ -54,6 +54,7 @@ class EditorQuickOpen : public ConfirmationDialog {
 	ToolButton *stop_button;
 	Ref<AudioStream> audio_stream;
 	StringName base_type;
+	bool exact_type_match = false;
 	StringName ei;
 	StringName ot;
 
@@ -85,7 +86,7 @@ public:
 	String get_selected() const;
 	Vector<String> get_selected_files() const;
 
-	void popup_dialog(const StringName &p_base, bool p_enable_multi = false, bool p_dontclear = false);
+	void popup_dialog(const StringName &p_base, bool p_enable_multi = false, bool p_dontclear = false, bool p_exact_type_match = false);
 	EditorQuickOpen();
 };
 

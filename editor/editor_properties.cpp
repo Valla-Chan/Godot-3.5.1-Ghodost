@@ -2654,7 +2654,11 @@ void EditorPropertyResource::setup(Object *p_object, const String &p_path, const
 		resource_picker = memnew(EditorResourcePicker);
 	}
 
-	resource_picker->set_base_type(p_base_type);
+	if (p_path == "resource_inherits_state") {
+		resource_picker->set_base_type_exact(p_base_type);
+	} else {
+		resource_picker->set_base_type(p_base_type);
+	}
 	resource_picker->set_editable(true);
 	resource_picker->set_h_size_flags(SIZE_EXPAND_FILL);
 	add_child(resource_picker);

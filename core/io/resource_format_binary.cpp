@@ -697,6 +697,7 @@ Error ResourceInteractiveLoaderBinary::poll() {
 		}
 
 		res->set(name, value);
+		res->set_property_from_serialization(name);
 	}
 #ifdef TOOLS_ENABLED
 	res->set_edited(false);

@@ -155,10 +155,10 @@ Error Resource::copy_from(const Ref<Resource> &p_resource, bool p_copy_inheritan
 		if (!(E->get().usage & PROPERTY_USAGE_STORAGE)) {
 			continue;
 		}
-		if (E->get().name == "resource_path" ) {
+		if (E->get().name == "resource_path") {
 			continue; //do not change path
 		}
-		if (!p_copy_inheritance && (E->get().name == "resource_inherits_state" || E->get().name == "script_instance")) {
+		if (!p_copy_inheritance && (E->get().name == "resource_inherits_state" || E->get().name == "script" || E->get().name == "script_instance")) {
 			continue; //do not change inheritance/script if set not to
 		}
 
@@ -167,78 +167,68 @@ Error Resource::copy_from(const Ref<Resource> &p_resource, bool p_copy_inheritan
 	return OK;
 }
 
-// revert foreign properties to inherits value
 void Resource::properties_revert_foreign() {
-	if (!inherits_state.is_valid()) {
+	if (inherited_properties_restored) {
 		return;
 	}
+	if (!inherits_state.is_valid()) {
+		serialized_properties.clear();
+		serialized_property_values.clear();
+		inherited_properties_restored = true;
+		return;
+	}
+
 	List<PropertyInfo> plist;
 	get_property_list(&plist);
-
-	Vector<String> proplist = _get_resfile_propnames();
 
 	for (List<PropertyInfo>::Element *E = plist.front(); E; E = E->next()) {
 		if (!(E->get().usage & PROPERTY_USAGE_STORAGE)) {
 			continue;
 		}
-		if (E->get().name == "resource_path") {
-			continue; //do not change path
-		}
-		if ((E->get().name == "resource_inherits_state" || E->get().name == "script_instance")) {
-			continue; //do not change inheritance/script
-		}
-
-		String propname = E->get().name;
-		if (inherits_state.is_valid()) { // && !is_inherited_state_property_value_saved(propname, get(propname))
-
-			// HACK: if a property has a default value, and the res file does NOT have an override for that property,
-			// then this property most likely needs to be reverted.
-
-			if (get(propname) == PropertyUtils::get_property_default_value(this, propname, nullptr)) {
-				if (proplist.find(propname) == -1) {
-					this->set(propname, property_get_revert(propname));
-					continue;
-				}
-			}
-
-		}
-		
-	}
-}
-
-Vector<String> Resource::_get_resfile_propnames() const {
-	Vector<String> propnames = {};
-	Error err;
-	String file = FileAccess::get_file_as_string(get_path(), &err);
-	//auto path = get_path();
-	
-
-	if (err != OK) {
-		return propnames;
-	}
-	// make sure the properties chunk is below "[resource]"
-	// TODO: this probably causes some kind of issue with subresources.
-	int start = file.find("[resource]");
-	if (start == -1)
-		return propnames;
-	int end = file.find("\n\n", start);
-	if (end == -1) {
-		end = file.length();
-	}
-
-	file = file.substr(start, end - start);
-	Vector<String> pairs = file.split("\n",false);
-	
-	for (size_t i = 0; i < pairs.size(); i++) {
-		Vector<String> props_n_values = pairs[i].split("=",false);
-		if (props_n_values.size() < 2) {
+		StringName property_name = E->get().name;
+		if (property_name == "resource_path" || property_name == "resource_inherits_state" || property_name == "script" || property_name == "script_instance") {
 			continue;
 		}
-		propnames.push_back(props_n_values[0].strip_edges());
+
+		bool value_valid = false;
+		int local_property_index = serialized_properties.find(property_name);
+		Variant value;
+		if (local_property_index != -1) {
+			value = serialized_property_values[local_property_index];
+			value_valid = true;
+		} else {
+			value = inherits_state->get(property_name, &value_valid);
+		}
+		if (!value_valid) {
+			continue;
+		}
+
+		bool current_value_valid = false;
+		Variant current_value = get(property_name, &current_value_valid);
+		if (!current_value_valid || PropertyUtils::is_property_value_different(current_value, value)) {
+			set(property_name, value);
+		}
 	}
 
-	return propnames;
+	serialized_properties.clear();
+	serialized_property_values.clear();
+	inherited_properties_restored = true;
+}
 
+void Resource::set_property_from_serialization(const StringName &p_name) {
+	bool value_valid = false;
+	Variant value = get(p_name, &value_valid);
+	if (!value_valid) {
+		return;
+	}
+
+	int index = serialized_properties.find(p_name);
+	if (index == -1) {
+		serialized_properties.push_back(p_name);
+		serialized_property_values.push_back(value);
+	} else {
+		serialized_property_values.write[index] = value;
+	}
 }
 
 Ref<Resource> Resource::duplicate_for_local_scene(Node *p_for_scene, Map<Ref<Resource>, Ref<Resource>> &remap_cache) {
@@ -504,20 +494,54 @@ Variant Resource::property_get_revert(const String &p_name) const {
 }
 
 void Resource::_validate_property(PropertyInfo &p_property) const {
-	if (p_property.name == "resource_inherits") {
-		p_property.hint_string = get_class();
+	if (p_property.name == "resource_inherits_state") {
+		p_property.hint_string = "";
+
+		Ref<Script> script = get_script();
+		while (script.is_valid()) {
+			StringName script_class = ScriptServer::get_global_class_name(script->get_path());
+			if (script_class != StringName()) {
+				if (!p_property.hint_string.empty()) {
+					p_property.hint_string += ",";
+				}
+				p_property.hint_string += script_class;
+			}
+			script = script->get_base_script();
+		}
+
+		StringName native_class = get_class();
+		while (native_class != StringName() && ClassDB::is_parent_class(native_class, "Resource")) {
+			if (!p_property.hint_string.empty()) {
+				p_property.hint_string += ",";
+			}
+			p_property.hint_string += native_class;
+			if (native_class == "Resource") {
+				break;
+			}
+			native_class = ClassDB::get_parent_class(native_class);
+		}
 	}
 }
 
 bool Resource::setup_inherits_state(const Ref<Resource> &p_resource, bool p_copy) {
-	if (get_script_instance()) {
-		return get_script_instance()->call("_setup_local_to_scene", p_resource);
+	ScriptInstance *script_instance = get_script_instance();
+	if (script_instance && script_instance->has_method("_setup_inherits_state")) {
+		return script_instance->call("_setup_inherits_state", p_resource);
 	}
 
 	ERR_FAIL_COND_V_MSG(p_resource.is_valid() && !is_class(p_resource->get_class_name()), false, "Resources must be of (or class inherit) the same class when setting up state inheritance");
 
+	if (p_resource.is_valid()) {
+		Ref<Script> resource_script = p_resource->get_script();
+		if (resource_script.is_valid()) {
+			Ref<Script> this_script = get_script();
+			// The script property can be applied after resource_inherits_state while loading.
+			ERR_FAIL_COND_V_MSG(this_script.is_valid() && !this_script->inherits_script(resource_script), false, "Resources must inherit from the same script type when setting up state inheritance");
+		}
+	}
+
 	if (p_copy && p_resource.is_valid()) {
-		copy_from(p_resource);
+		ERR_FAIL_COND_V(copy_from(p_resource, false) != OK, false);
 	}
 	return true;
 }
@@ -539,8 +563,13 @@ Ref<Resource> Resource::get_inherits_state() const {
 }
 
 bool Resource::is_inherited_state_property_value_saved(const StringName &p_name, const Variant &p_value) const {
-	if (get_script_instance()) {
-		return get_script_instance()->call("_is_inherited_state_property_value_saved", p_name, p_value);
+	if (p_name == "script") {
+		return true;
+	}
+
+	ScriptInstance *script_instance = get_script_instance();
+	if (script_instance && script_instance->has_method("_is_inherited_state_property_value_saved")) {
+		return script_instance->call("_is_inherited_state_property_value_saved", p_name, p_value);
 	}
 
 	bool default_value_valid;
@@ -601,8 +630,8 @@ void Resource::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "resource_inherits_state", PROPERTY_HINT_RESOURCE_TYPE, get_class_static()), "set_inherits_state", "get_inherits_state");
 
 	BIND_VMETHOD(MethodInfo("_setup_local_to_scene"));
-	BIND_VMETHOD(MethodInfo("_setup_inherits_state"));
-	BIND_VMETHOD(MethodInfo("_is_inherited_state_property_value_saved", PropertyInfo(Variant::STRING, "property"), PropertyInfo(Variant::NIL, "value")));
+	BIND_VMETHOD(MethodInfo(Variant::BOOL, "_setup_inherits_state", PropertyInfo(Variant::OBJECT, "resource", PROPERTY_HINT_RESOURCE_TYPE, "Resource")));
+	BIND_VMETHOD(MethodInfo(Variant::BOOL, "_is_inherited_state_property_value_saved", PropertyInfo(Variant::STRING, "property"), PropertyInfo(Variant::NIL, "value")));
 }
 
 Resource::Resource() :

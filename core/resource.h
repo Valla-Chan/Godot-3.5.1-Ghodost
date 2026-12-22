@@ -60,6 +60,9 @@ class Resource : public Reference {
 	int subindex;
 
 	Ref<Resource> inherits_state;
+	Vector<StringName> serialized_properties;
+	Vector<Variant> serialized_property_values;
+	bool inherited_properties_restored = false;
 
 #ifdef TOOLS_ENABLED
 	uint64_t last_modified_time;
@@ -97,6 +100,7 @@ public:
 	virtual bool editor_can_reload_from_file();
 	virtual void reload_from_file();
 	void properties_revert_foreign();
+	void set_property_from_serialization(const StringName &p_name);
 	//for resources that use variable amount of properties, either via _validate_property or _get_property_list, this function needs to be implemented to correctly clear state
 	//virtual void reset_state();
 
@@ -116,9 +120,6 @@ public:
 
 	void set_subindex(int p_sub_index);
 	int get_subindex() const;
-
-	Vector<String> _get_resfile_propnames() const;
-	//void _get_saved_res_keys() const;
 
 	virtual Ref<Resource> duplicate(bool p_subresources = false) const;
 	Ref<Resource> duplicate_for_local_scene(Node *p_for_scene, Map<Ref<Resource>, Ref<Resource>> &remap_cache);
