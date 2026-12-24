@@ -46,7 +46,7 @@ void VisualServerCanvas::_render_canvas_item_tree(Item *p_canvas_item, const Tra
 		if (!z_list[i]) {
 			continue;
 		}
-		VSG::canvas_render->canvas_render_items(z_list[i], VS::CANVAS_ITEM_Z_MIN + i, p_modulate, p_lights, p_transform);
+		_render_canvas_item_list(z_list[i], VS::CANVAS_ITEM_Z_MIN + i, p_modulate, p_lights, p_transform, 0, nullptr);
 	}
 	VSG::canvas_render->canvas_render_items_end();
 }
@@ -98,11 +98,16 @@ void _mark_ysort_dirty(VisualServerCanvas::Item *ysort_owner, RID_Owner<VisualSe
 	} while (ysort_owner && ysort_owner->sort_y);
 }
 
-void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transform2D &p_transform, const Rect2 &p_clip_rect, const Color &p_modulate, int p_z, RasterizerCanvas::Item **z_list, RasterizerCanvas::Item **z_last_list, Item *p_canvas_clip, Item *p_material_owner) {
+void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transform2D &p_transform, const Rect2 &p_clip_rect, const Color &p_modulate, int p_z, RasterizerCanvas::Item **z_list, RasterizerCanvas::Item **z_last_list, Item *p_canvas_clip, Item *p_material_owner, RasterizerCanvas::Item *p_canvas_group) {
 	Item *ci = p_canvas_item;
 
 	if (!ci->visible) {
 		return;
+	}
+
+	if (ci->canvas_group) {
+		ci->canvas_group_items.clear();
+		ci->canvas_group_rect = Rect2();
 	}
 
 	if (ci->children_order_dirty) {
@@ -169,15 +174,17 @@ void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transfor
 		p_z = ci->z_index;
 	}
 
+	RasterizerCanvas::Item *canvas_group = ci->canvas_group ? ci : p_canvas_group;
+
 	for (int i = 0; i < child_item_count; i++) {
 		if (!child_items[i]->behind || (ci->sort_y && child_items[i]->sort_y)) {
 			continue;
 		}
 		if (ci->sort_y) {
-			_render_canvas_item(child_items[i], xform * child_items[i]->ysort_xform, p_clip_rect, modulate * child_items[i]->ysort_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, (Item *)child_items[i]->material_owner);
+			_render_canvas_item(child_items[i], xform * child_items[i]->ysort_xform, p_clip_rect, modulate * child_items[i]->ysort_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, (Item *)child_items[i]->material_owner, canvas_group);
 		}
 		else {
-			_render_canvas_item(child_items[i], xform, p_clip_rect, modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, p_material_owner);
+			_render_canvas_item(child_items[i], xform, p_clip_rect, modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, p_material_owner, canvas_group);
 		}
 	}
 
@@ -189,7 +196,7 @@ void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transfor
 		VisualServerRaster::redraw_request(false);
 	}
 
-	if ((!ci->commands.empty() && p_clip_rect.intersects(global_rect, true)) || ci->vp_render || ci->copy_back_buffer) {
+	if ((!ci->commands.empty() && p_clip_rect.intersects(global_rect, true)) || ci->vp_render || ci->copy_back_buffer || ci->canvas_group) {
 		//something to draw?
 		ci->final_transform = xform;
 		ci->final_modulate = Color(modulate.r * ci->self_modulate.r, modulate.g * ci->self_modulate.g, modulate.b * ci->self_modulate.b, modulate.a * ci->self_modulate.a);
@@ -197,18 +204,26 @@ void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transfor
 		ci->global_rect_cache.position -= p_clip_rect.position;
 		ci->light_masked = false;
 
-		int zidx = p_z - VS::CANVAS_ITEM_Z_MIN;
-
-		if (z_last_list[zidx]) {
-			z_last_list[zidx]->next = ci;
-			z_last_list[zidx] = ci;
-
+		if (p_canvas_group) {
+			RasterizerCanvas::Item::GroupItem group_item;
+			group_item.item = ci;
+			group_item.z_index = p_z;
+			group_item.order = p_canvas_group->canvas_group_items.size();
+			p_canvas_group->canvas_group_items.push_back(group_item);
 		} else {
-			z_list[zidx] = ci;
-			z_last_list[zidx] = ci;
+			int zidx = p_z - VS::CANVAS_ITEM_Z_MIN;
+
+			if (z_last_list[zidx]) {
+				z_last_list[zidx]->next = ci;
+				z_last_list[zidx] = ci;
+			} else {
+				z_list[zidx] = ci;
+				z_last_list[zidx] = ci;
+			}
+
+			ci->next = nullptr;
 		}
 
-		ci->next = nullptr;
 	}
 
 	for (int i = 0; i < child_item_count; i++) {
@@ -216,10 +231,27 @@ void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transfor
 			continue;
 		}
 		if (ci->sort_y) {
-			_render_canvas_item(child_items[i], xform * child_items[i]->ysort_xform, p_clip_rect, modulate * child_items[i]->ysort_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, (Item *)child_items[i]->material_owner);
+			_render_canvas_item(child_items[i], xform * child_items[i]->ysort_xform, p_clip_rect, modulate * child_items[i]->ysort_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, (Item *)child_items[i]->material_owner, canvas_group);
 		}
 		else {
-			_render_canvas_item(child_items[i], xform, p_clip_rect, modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, p_material_owner);
+			_render_canvas_item(child_items[i], xform, p_clip_rect, modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, p_material_owner, canvas_group);
+		}
+	}
+
+	if (ci->canvas_group) {
+		bool has_rect = false;
+		for (int i = 0; i < ci->canvas_group_items.size(); i++) {
+			const RasterizerCanvas::Item *group_item = ci->canvas_group_items[i].item;
+			Rect2 group_item_rect = group_item->canvas_group ? group_item->canvas_group_rect : group_item->global_rect_cache;
+			if (has_rect) {
+				ci->canvas_group_rect = ci->canvas_group_rect.merge(group_item_rect);
+			} else {
+				ci->canvas_group_rect = group_item_rect;
+				has_rect = true;
+			}
+		}
+		if (has_rect) {
+			ci->global_rect_cache = ci->canvas_group_rect;
 		}
 	}
 }
@@ -238,6 +270,64 @@ void VisualServerCanvas::_light_mask_canvas_items(int p_z, RasterizerCanvas::Ite
 		}
 
 		ci = ci->next;
+	}
+}
+
+void VisualServerCanvas::_render_canvas_group_items(RasterizerCanvas::Item *p_group, const Color &p_modulate, RasterizerCanvas::Light *p_lights, RasterizerCanvas::Light *p_masked_lights, const Transform2D &p_transform, int p_canvas_layer_id) {
+	VSG::canvas_render->canvas_render_group_begin(p_group);
+	p_group->canvas_group_items.sort_custom<GroupItemSort>();
+
+	int item_index = 0;
+	while (item_index < p_group->canvas_group_items.size()) {
+		int z = p_group->canvas_group_items[item_index].z_index;
+		int z_end = item_index + 1;
+		while (z_end < p_group->canvas_group_items.size() && p_group->canvas_group_items[z_end].z_index == z) {
+			z_end++;
+		}
+
+		for (int i = item_index; i < z_end; i++) {
+			p_group->canvas_group_items[i].item->next = i + 1 < z_end ? p_group->canvas_group_items[i + 1].item : nullptr;
+		}
+
+		RasterizerCanvas::Item *z_items = p_group->canvas_group_items[item_index].item;
+		if (p_masked_lights) {
+			_light_mask_canvas_items(z, z_items, p_masked_lights, p_canvas_layer_id);
+		}
+		_render_canvas_item_list(z_items, z, p_modulate, p_lights, p_transform, p_canvas_layer_id, p_masked_lights);
+		item_index = z_end;
+	}
+	VSG::canvas_render->canvas_render_group_end(p_group);
+}
+
+void VisualServerCanvas::_render_canvas_item_list(RasterizerCanvas::Item *p_item_list, int p_z, const Color &p_modulate, RasterizerCanvas::Light *p_lights, const Transform2D &p_transform, int p_canvas_layer_id, RasterizerCanvas::Light *p_masked_lights) {
+	RasterizerCanvas::Item *run_first = nullptr;
+	RasterizerCanvas::Item *run_last = nullptr;
+	RasterizerCanvas::Item *item = p_item_list;
+
+	while (item) {
+		RasterizerCanvas::Item *next = item->next;
+		if (item->canvas_group) {
+			if (run_first) {
+				run_last->next = nullptr;
+				VSG::canvas_render->canvas_render_items(run_first, p_z, p_modulate, p_lights, p_transform);
+				run_first = nullptr;
+				run_last = nullptr;
+			}
+
+			_render_canvas_group_items(item, p_modulate, p_lights, p_masked_lights, p_transform, p_canvas_layer_id);
+		} else if (run_last) {
+			run_last->next = item;
+			run_last = item;
+		} else {
+			run_first = item;
+			run_last = item;
+		}
+		item = next;
+	}
+
+	if (run_first) {
+		run_last->next = nullptr;
+		VSG::canvas_render->canvas_render_items(run_first, p_z, p_modulate, p_lights, p_transform);
 	}
 }
 
@@ -282,7 +372,7 @@ void VisualServerCanvas::render_canvas(Canvas *p_canvas, const Transform2D &p_tr
 				_light_mask_canvas_items(VS::CANVAS_ITEM_Z_MIN + i, z_list[i], p_masked_lights, p_canvas_layer_id);
 			}
 
-			VSG::canvas_render->canvas_render_items(z_list[i], VS::CANVAS_ITEM_Z_MIN + i, p_canvas->modulate, p_lights, p_transform);
+			_render_canvas_item_list(z_list[i], VS::CANVAS_ITEM_Z_MIN + i, p_canvas->modulate, p_lights, p_transform, p_canvas_layer_id, p_masked_lights);
 		}
 		VSG::canvas_render->canvas_render_items_end();
 	} else {
@@ -964,6 +1054,13 @@ void VisualServerCanvas::canvas_item_set_copy_to_backbuffer(RID p_item, bool p_e
 		canvas_item->copy_back_buffer->rect = p_rect;
 		canvas_item->copy_back_buffer->full = p_rect == Rect2();
 	}
+}
+
+void VisualServerCanvas::canvas_item_set_canvas_group_mode(RID p_item, bool p_enable) {
+	Item *canvas_item = canvas_item_owner.getornull(p_item);
+	ERR_FAIL_COND(!canvas_item);
+
+	canvas_item->canvas_group = p_enable;
 }
 
 void VisualServerCanvas::canvas_item_clear(RID p_item) {

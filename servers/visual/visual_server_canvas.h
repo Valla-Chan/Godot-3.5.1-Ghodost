@@ -95,6 +95,15 @@ public:
 		}
 	};
 
+	struct GroupItemSort {
+		_FORCE_INLINE_ bool operator()(const RasterizerCanvas::Item::GroupItem &p_left, const RasterizerCanvas::Item::GroupItem &p_right) const {
+			if (p_left.z_index == p_right.z_index) {
+				return p_left.order < p_right.order;
+			}
+			return p_left.z_index < p_right.z_index;
+		}
+	};
+
 	struct LightOccluderPolygon : RID_Data {
 		bool active;
 		Rect2 aabb;
@@ -162,7 +171,9 @@ public:
 
 private:
 	void _render_canvas_item_tree(Item *p_canvas_item, const Transform2D &p_transform, const Rect2 &p_clip_rect, const Color &p_modulate, RasterizerCanvas::Light *p_lights);
-	void _render_canvas_item(Item *p_canvas_item, const Transform2D &p_transform, const Rect2 &p_clip_rect, const Color &p_modulate, int p_z, RasterizerCanvas::Item **z_list, RasterizerCanvas::Item **z_last_list, Item *p_canvas_clip, Item *p_material_owner);
+	void _render_canvas_item(Item *p_canvas_item, const Transform2D &p_transform, const Rect2 &p_clip_rect, const Color &p_modulate, int p_z, RasterizerCanvas::Item **z_list, RasterizerCanvas::Item **z_last_list, Item *p_canvas_clip, Item *p_material_owner, RasterizerCanvas::Item *p_canvas_group = nullptr);
+	void _render_canvas_group_items(RasterizerCanvas::Item *p_group, const Color &p_modulate, RasterizerCanvas::Light *p_lights, RasterizerCanvas::Light *p_masked_lights, const Transform2D &p_transform, int p_canvas_layer_id);
+	void _render_canvas_item_list(RasterizerCanvas::Item *p_item_list, int p_z, const Color &p_modulate, RasterizerCanvas::Light *p_lights, const Transform2D &p_transform, int p_canvas_layer_id, RasterizerCanvas::Light *p_masked_lights);
 	void _light_mask_canvas_items(int p_z, RasterizerCanvas::Item *p_canvas_item, RasterizerCanvas::Light *p_masked_lights, int p_canvas_layer_id);
 
 	RasterizerCanvas::Item **z_list;
@@ -193,6 +204,7 @@ public:
 	void canvas_item_set_draw_behind_parent(RID p_item, bool p_enable);
 
 	void canvas_item_set_update_when_visible(RID p_item, bool p_update);
+	void canvas_item_set_canvas_group_mode(RID p_item, bool p_enable);
 
 	void canvas_item_add_line(RID p_item, const Point2 &p_from, const Point2 &p_to, const Color &p_color, float p_width = 1.0, bool p_antialiased = false);
 	void canvas_item_add_polyline(RID p_item, const Vector<Point2> &p_points, const Vector<Color> &p_colors, float p_width = 1.0, bool p_antialiased = false);

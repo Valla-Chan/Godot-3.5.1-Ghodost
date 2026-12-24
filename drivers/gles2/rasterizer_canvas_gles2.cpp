@@ -1218,6 +1218,14 @@ void RasterizerCanvasGLES2::canvas_render_items(Item *p_item_list, int p_z, cons
 	batch_canvas_render_items(p_item_list, p_z, p_modulate, p_light, p_base_transform);
 }
 
+void RasterizerCanvasGLES2::canvas_render_group_begin(Item *p_group) {
+	batch_canvas_render_group_begin();
+}
+
+void RasterizerCanvasGLES2::canvas_render_group_end(Item *p_group) {
+	batch_canvas_render_group_end();
+}
+
 void RasterizerCanvasGLES2::canvas_render_items_implementation(Item *p_item_list, int p_z, const Color &p_modulate, Light *p_light, const Transform2D &p_base_transform) {
 	// parameters are easier to pass around in a structure
 	RenderItemState ris;

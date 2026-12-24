@@ -573,6 +573,9 @@ protected:
 	void batch_canvas_render_items_begin(const Color &p_modulate, RasterizerCanvas::Light *p_light, const Transform2D &p_base_transform);
 	void batch_canvas_render_items_end();
 	void batch_canvas_render_items(RasterizerCanvas::Item *p_item_list, int p_z, const Color &p_modulate, RasterizerCanvas::Light *p_light, const Transform2D &p_base_transform);
+	void batch_canvas_render_group_begin();
+	void batch_canvas_render_group_end();
+	void batch_canvas_render_items_flush();
 
 	// recording and sorting items from the initial pass
 	void record_items(RasterizerCanvas::Item *p_item_list, int p_z);
@@ -807,22 +810,50 @@ PREAMBLE(void)::batch_canvas_render_items_end() {
 		return;
 	}
 
-	join_sorted_items();
+	batch_canvas_render_items_flush();
+}
+
+PREAMBLE(void)::batch_canvas_render_group_begin() {
+	batch_canvas_render_items_flush();
+}
+
+PREAMBLE(void)::batch_canvas_render_group_end() {
+	batch_canvas_render_items_flush();
+}
+
+PREAMBLE(void)::batch_canvas_render_items_flush() {
+	if (!bdata.settings_use_batching) {
+		return;
+	}
 
 #if defined(TOOLS_ENABLED) && defined(DEBUG_ENABLED)
-	if (bdata.diagnose_frame) {
+	if (bdata.diagnose_frame && bdata.sort_items.size()) {
 		bdata.frame_string += "items\n";
 	}
 #endif
 
-	// batching render is deferred until after going through all the z_indices, joining all the items
-	get_this()->canvas_render_items_implementation(nullptr, 0, _render_item_state.item_group_modulate,
-			_render_item_state.item_group_light,
-			_render_item_state.item_group_base_transform);
+	Color item_group_modulate = _render_item_state.item_group_modulate;
+	RasterizerCanvas::Light *item_group_light = _render_item_state.item_group_light;
+	Transform2D item_group_base_transform = _render_item_state.item_group_base_transform;
+
+	if (bdata.sort_items.size()) {
+		join_sorted_items();
+
+		// Flush before changing the render target or beginning a nested group.
+		get_this()->canvas_render_items_implementation(nullptr, 0, item_group_modulate,
+				item_group_light, item_group_base_transform);
+	}
 
 	bdata.items_joined.reset();
 	bdata.item_refs.reset();
 	bdata.sort_items.reset();
+
+	_render_item_state.reset();
+	_render_item_state.item_group_modulate = item_group_modulate;
+	_render_item_state.item_group_light = item_group_light;
+	_render_item_state.item_group_base_transform = item_group_base_transform;
+	_render_item_state.light_region.reset();
+	_render_item_state.join_batch_break = false;
 }
 
 PREAMBLE(void)::batch_canvas_render_items(RasterizerCanvas::Item *p_item_list, int p_z, const Color &p_modulate, RasterizerCanvas::Light *p_light, const Transform2D &p_base_transform) {

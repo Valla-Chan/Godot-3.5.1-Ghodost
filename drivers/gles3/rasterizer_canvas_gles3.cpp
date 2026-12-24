@@ -66,6 +66,14 @@ void RasterizerCanvasGLES3::canvas_render_items(Item *p_item_list, int p_z, cons
 	batch_canvas_render_items(p_item_list, p_z, p_modulate, p_light, p_base_transform);
 }
 
+void RasterizerCanvasGLES3::canvas_render_group_begin(Item *p_group) {
+	batch_canvas_render_group_begin();
+}
+
+void RasterizerCanvasGLES3::canvas_render_group_end(Item *p_group) {
+	batch_canvas_render_group_end();
+}
+
 void RasterizerCanvasGLES3::gl_enable_scissor(int p_x, int p_y, int p_width, int p_height) const {
 	glEnable(GL_SCISSOR_TEST);
 	glScissor(p_x, p_y, p_width, p_height);

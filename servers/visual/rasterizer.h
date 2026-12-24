@@ -793,6 +793,12 @@ public:
 	virtual void light_internal_free(RID p_rid) = 0;
 
 	struct Item : public RID_Data {
+		struct GroupItem {
+			Item *item;
+			int z_index;
+			int order;
+		};
+
 		struct Command {
 			enum Type {
 
@@ -969,6 +975,9 @@ public:
 		mutable uint32_t skeleton_revision;
 
 		Item *next;
+		bool canvas_group;
+		Vector<GroupItem> canvas_group_items;
+		Rect2 canvas_group_rect;
 
 		struct CopyBackBuffer {
 			Rect2 rect;
@@ -1208,6 +1217,7 @@ public:
 			distance_field = false;
 			light_masked = false;
 			update_when_visible = false;
+			canvas_group = false;
 		}
 		virtual ~Item() {
 			clear();
@@ -1223,6 +1233,9 @@ public:
 	virtual void canvas_render_items_begin(const Color &p_modulate, Light *p_light, const Transform2D &p_base_transform) {}
 	virtual void canvas_render_items_end() {}
 	virtual void canvas_render_items(Item *p_item_list, int p_z, const Color &p_modulate, Light *p_light, const Transform2D &p_base_transform) = 0;
+	// These boundaries let a backend isolate grouped items from surrounding canvas draws.
+	virtual void canvas_render_group_begin(Item *p_group) {}
+	virtual void canvas_render_group_end(Item *p_group) {}
 	virtual void canvas_debug_viewport_shadows(Light *p_lights_with_shadow) = 0;
 
 	struct LightOccluderInstance : public RID_Data {
