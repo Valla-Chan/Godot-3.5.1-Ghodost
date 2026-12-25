@@ -38,6 +38,19 @@ class RasterizerCanvasGLES3 : public RasterizerCanvasBaseGLES3, public Rasterize
 	friend class RasterizerCanvasBatcher<RasterizerCanvasGLES3, RasterizerStorageGLES3>;
 
 private:
+	struct CanvasGroupRenderState {
+		RasterizerStorageGLES3::RenderTarget *previous_render_target;
+		GLint framebuffer;
+		GLint viewport[4];
+		GLint scissor[4];
+		GLboolean scissor_enabled;
+		GLboolean color_mask[4];
+		GLfloat clear_color[4];
+		bool active;
+	};
+
+	Vector<CanvasGroupRenderState> canvas_group_render_stack;
+
 	struct BatchGLData {
 		// for batching
 		GLuint batch_vertex_array[5];

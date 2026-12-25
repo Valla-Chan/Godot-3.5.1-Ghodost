@@ -68,10 +68,162 @@ void RasterizerCanvasGLES3::canvas_render_items(Item *p_item_list, int p_z, cons
 
 void RasterizerCanvasGLES3::canvas_render_group_begin(Item *p_group) {
 	batch_canvas_render_group_begin();
+
+	CanvasGroupRenderState group_state;
+	group_state.previous_render_target = storage->frame.current_rt;
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &group_state.framebuffer);
+	glGetIntegerv(GL_VIEWPORT, group_state.viewport);
+	glGetIntegerv(GL_SCISSOR_BOX, group_state.scissor);
+	group_state.scissor_enabled = glIsEnabled(GL_SCISSOR_TEST);
+	glGetBooleanv(GL_COLOR_WRITEMASK, group_state.color_mask);
+	glGetFloatv(GL_COLOR_CLEAR_VALUE, group_state.clear_color);
+	group_state.active = false;
+
+	bool target_created = false;
+	if (!p_group->canvas_group_render_target.is_valid()) {
+		p_group->canvas_group_render_target = storage->render_target_create();
+		if (!p_group->canvas_group_render_target.is_valid()) {
+			ERR_PRINT("CanvasGroup could not create an offscreen render target.");
+			canvas_group_render_stack.push_back(group_state);
+			return;
+		}
+		target_created = true;
+	}
+
+	int width = group_state.previous_render_target ? group_state.previous_render_target->width : OS::get_singleton()->get_window_size().width;
+	int height = group_state.previous_render_target ? group_state.previous_render_target->height : OS::get_singleton()->get_window_size().height;
+	width = MAX(1, width);
+	height = MAX(1, height);
+	storage->render_target_set_size(p_group->canvas_group_render_target, width, height);
+	if (target_created) {
+		storage->render_target_set_flag(p_group->canvas_group_render_target, RasterizerStorage::RENDER_TARGET_TRANSPARENT, true);
+		storage->render_target_set_flag(p_group->canvas_group_render_target, RasterizerStorage::RENDER_TARGET_NO_3D, true);
+		storage->render_target_set_flag(p_group->canvas_group_render_target, RasterizerStorage::RENDER_TARGET_NO_3D_EFFECTS, true);
+		storage->render_target_set_flag(p_group->canvas_group_render_target, RasterizerStorage::RENDER_TARGET_HDR,
+				group_state.previous_render_target && group_state.previous_render_target->flags[RasterizerStorage::RENDER_TARGET_HDR]);
+	}
+	RasterizerStorageGLES3::RenderTarget *group_rt = storage->render_target_owner.getornull(p_group->canvas_group_render_target);
+	if (!group_rt || !group_rt->fbo) {
+		ERR_PRINT("CanvasGroup offscreen render target is unavailable.");
+		glBindFramebuffer(GL_FRAMEBUFFER, group_state.framebuffer);
+		glViewport(group_state.viewport[0], group_state.viewport[1], group_state.viewport[2], group_state.viewport[3]);
+		if (group_state.scissor_enabled) {
+			glEnable(GL_SCISSOR_TEST);
+			glScissor(group_state.scissor[0], group_state.scissor[1], group_state.scissor[2], group_state.scissor[3]);
+		} else {
+			glDisable(GL_SCISSOR_TEST);
+		}
+		glColorMask(group_state.color_mask[0], group_state.color_mask[1], group_state.color_mask[2], group_state.color_mask[3]);
+		canvas_group_render_stack.push_back(group_state);
+		return;
+	}
+
+	bool vflip = group_state.previous_render_target && group_state.previous_render_target->flags[RasterizerStorage::RENDER_TARGET_VFLIP];
+	if (group_rt->flags[RasterizerStorage::RENDER_TARGET_VFLIP] != vflip) {
+		storage->render_target_set_flag(p_group->canvas_group_render_target, RasterizerStorage::RENDER_TARGET_VFLIP, vflip);
+	}
+
+	RID group_texture_rid = storage->render_target_get_texture(p_group->canvas_group_render_target);
+	RasterizerStorageGLES3::Texture *group_texture = storage->texture_owner.getornull(group_texture_rid);
+	if (group_texture) {
+		uint32_t texture_flags = VS::TEXTURE_FLAG_FILTER;
+		if (p_group->canvas_group_use_mipmaps) {
+			texture_flags |= VS::TEXTURE_FLAG_MIPMAPS;
+		}
+		group_texture->flags = texture_flags;
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, group_texture->tex_id);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, p_group->canvas_group_use_mipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		state.current_tex = RID();
+		state.current_tex_ptr = nullptr;
+	}
+
+	canvas_group_render_stack.push_back(group_state);
+	canvas_group_render_stack.write[canvas_group_render_stack.size() - 1].active = true;
+	storage->frame.current_rt = group_rt;
+	group_rt->used_in_frame = true;
+	glBindFramebuffer(GL_FRAMEBUFFER, group_rt->fbo);
+	glViewport(0, 0, width, height);
+	glDisable(GL_SCISSOR_TEST);
+	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	glClearColor(0.0, 0.0, 0.0, 0.0);
+	Rect2 clear_rect = p_group->canvas_group_rect.grow(p_group->canvas_group_clear_margin).clip(Rect2(0, 0, width, height));
+	if (clear_rect.size.x > 0.0 && clear_rect.size.y > 0.0) {
+		int clear_x = (int)floorf(clear_rect.position.x);
+		int clear_y = group_rt->flags[RasterizerStorage::RENDER_TARGET_VFLIP] ? (int)floorf(clear_rect.position.y) : height - (int)ceilf(clear_rect.position.y + clear_rect.size.y);
+		int clear_width = (int)ceilf(clear_rect.position.x + clear_rect.size.x) - clear_x;
+		int clear_height = (int)ceilf(clear_rect.position.y + clear_rect.size.y) - (int)floorf(clear_rect.position.y);
+		glEnable(GL_SCISSOR_TEST);
+		glScissor(clear_x, clear_y, clear_width, clear_height);
+		glClear(GL_COLOR_BUFFER_BIT);
+	}
+	glDisable(GL_SCISSOR_TEST);
+	glClearColor(group_state.clear_color[0], group_state.clear_color[1], group_state.clear_color[2], group_state.clear_color[3]);
 }
 
 void RasterizerCanvasGLES3::canvas_render_group_end(Item *p_group) {
 	batch_canvas_render_group_end();
+	ERR_FAIL_COND(canvas_group_render_stack.size() == 0);
+
+	CanvasGroupRenderState group_state = canvas_group_render_stack[canvas_group_render_stack.size() - 1];
+	canvas_group_render_stack.remove(canvas_group_render_stack.size() - 1);
+	if (!group_state.active) {
+		return;
+	}
+
+	RasterizerStorageGLES3::RenderTarget *group_rt = storage->render_target_owner.getornull(p_group->canvas_group_render_target);
+	storage->frame.current_rt = group_state.previous_render_target;
+	glBindFramebuffer(GL_FRAMEBUFFER, group_state.framebuffer);
+	glViewport(group_state.viewport[0], group_state.viewport[1], group_state.viewport[2], group_state.viewport[3]);
+	if (group_state.scissor_enabled) {
+		glEnable(GL_SCISSOR_TEST);
+		glScissor(group_state.scissor[0], group_state.scissor[1], group_state.scissor[2], group_state.scissor[3]);
+	} else {
+		glDisable(GL_SCISSOR_TEST);
+	}
+	glColorMask(group_state.color_mask[0], group_state.color_mask[1], group_state.color_mask[2], group_state.color_mask[3]);
+
+	if (!group_rt) {
+		return;
+	}
+
+	if (p_group->canvas_group_use_mipmaps) {
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, group_rt->color);
+		glGenerateMipmap(GL_TEXTURE_2D);
+	}
+	state.current_tex = RID();
+	state.current_tex_ptr = nullptr;
+
+	Item composite;
+	Item::CommandRect *rect = memnew(Item::CommandRect);
+	rect->rect = p_group->canvas_group_rect;
+	rect->source = p_group->canvas_group_rect;
+	rect->texture = storage->render_target_get_texture(p_group->canvas_group_render_target);
+	rect->modulate = Color(1, 1, 1, 1);
+	rect->flags = CANVAS_RECT_REGION;
+	if (!group_state.previous_render_target || !group_state.previous_render_target->flags[RasterizerStorage::RENDER_TARGET_VFLIP]) {
+		rect->source.position.y = group_rt->height - rect->source.position.y - rect->source.size.y;
+		rect->flags |= CANVAS_RECT_FLIP_V;
+	}
+	composite.commands.push_back(rect);
+	composite.final_transform = Transform2D();
+	composite.final_modulate = p_group->final_modulate;
+	composite.final_modulate.r *= composite.final_modulate.a;
+	composite.final_modulate.g *= composite.final_modulate.a;
+	composite.final_modulate.b *= composite.final_modulate.a;
+	composite.material_owner = p_group->material_owner ? p_group->material_owner : p_group;
+	composite.final_clip_owner = p_group->final_clip_owner;
+	composite.canvas_group_composite = true;
+
+	RenderItemState ris;
+	ris.prev_distance_field = false;
+	ris.item_group_modulate = Color(1, 1, 1, 1);
+	ris.item_group_base_transform = Transform2D();
+	_legacy_canvas_render_item(&composite, ris);
 }
 
 void RasterizerCanvasGLES3::gl_enable_scissor(int p_x, int p_y, int p_width, int p_height) const {
@@ -246,6 +398,9 @@ void RasterizerCanvasGLES3::_legacy_canvas_render_item(Item *p_ci, RenderItemSta
 	}
 
 	int blend_mode = r_ris.shader_cache ? r_ris.shader_cache->canvas_item.blend_mode : RasterizerStorageGLES3::Shader::CanvasItem::BLEND_MODE_MIX;
+	if (p_ci->canvas_group_composite && !r_ris.shader_cache) {
+		blend_mode = RasterizerStorageGLES3::Shader::CanvasItem::BLEND_MODE_PMALPHA;
+	}
 	if (blend_mode == RasterizerStorageGLES3::Shader::CanvasItem::BLEND_MODE_DISABLED && (!storage->frame.current_rt || !storage->frame.current_rt->flags[RasterizerStorage::RENDER_TARGET_TRANSPARENT])) {
 		blend_mode = RasterizerStorageGLES3::Shader::CanvasItem::BLEND_MODE_MIX;
 	}

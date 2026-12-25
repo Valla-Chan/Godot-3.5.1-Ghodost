@@ -39,6 +39,7 @@
 #include "scene/2d/back_buffer_copy.h"
 #include "scene/2d/camera_2d.h"
 #include "scene/2d/canvas_item.h"
+#include "scene/2d/canvas_group.h"
 #include "scene/2d/canvas_modulate.h"
 #include "scene/2d/collider_2d.h"
 #include "scene/2d/collision_polygon_2d.h"
@@ -293,6 +294,7 @@ void register_scene_types() {
 	ClassDB::register_class<Timer>();
 	ClassDB::register_class<CanvasLayer>();
 	ClassDB::register_class<CanvasModulate>();
+	ClassDB::register_class<CanvasGroup>();
 	ClassDB::register_class<ResourcePreloader>();
 
 	/* REGISTER GUI */

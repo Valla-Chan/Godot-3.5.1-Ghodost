@@ -204,7 +204,7 @@ public:
 	void canvas_item_set_draw_behind_parent(RID p_item, bool p_enable);
 
 	void canvas_item_set_update_when_visible(RID p_item, bool p_update);
-	void canvas_item_set_canvas_group_mode(RID p_item, bool p_enable);
+	void canvas_item_set_canvas_group_mode(RID p_item, bool p_enable, float p_fit_margin = 10.0, float p_clear_margin = 10.0, bool p_use_mipmaps = false);
 
 	void canvas_item_add_line(RID p_item, const Point2 &p_from, const Point2 &p_to, const Color &p_color, float p_width = 1.0, bool p_antialiased = false);
 	void canvas_item_add_polyline(RID p_item, const Vector<Point2> &p_points, const Vector<Color> &p_colors, float p_width = 1.0, bool p_antialiased = false);

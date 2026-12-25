@@ -49,6 +49,19 @@ public:
 	virtual void canvas_end();
 
 private:
+	struct CanvasGroupRenderState {
+		RasterizerStorageGLES2::RenderTarget *previous_render_target;
+		GLint framebuffer;
+		GLint viewport[4];
+		GLint scissor[4];
+		GLboolean scissor_enabled;
+		GLboolean color_mask[4];
+		GLfloat clear_color[4];
+		bool active;
+	};
+
+	Vector<CanvasGroupRenderState> canvas_group_render_stack;
+
 	// legacy codepath .. to remove after testing
 	void _legacy_canvas_render_item(Item *p_ci, RenderItemState &r_ris);
 

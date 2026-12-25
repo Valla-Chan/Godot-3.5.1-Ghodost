@@ -976,8 +976,13 @@ public:
 
 		Item *next;
 		bool canvas_group;
+		bool canvas_group_composite;
 		Vector<GroupItem> canvas_group_items;
 		Rect2 canvas_group_rect;
+		float canvas_group_fit_margin;
+		float canvas_group_clear_margin;
+		bool canvas_group_use_mipmaps;
+		RID canvas_group_render_target;
 
 		struct CopyBackBuffer {
 			Rect2 rect;
@@ -1218,6 +1223,10 @@ public:
 			light_masked = false;
 			update_when_visible = false;
 			canvas_group = false;
+			canvas_group_composite = false;
+			canvas_group_fit_margin = 0.0;
+			canvas_group_clear_margin = 0.0;
+			canvas_group_use_mipmaps = false;
 		}
 		virtual ~Item() {
 			clear();

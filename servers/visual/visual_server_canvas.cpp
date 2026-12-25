@@ -130,6 +130,7 @@ void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transfor
 	}
 
 	Color modulate(ci->modulate.r * p_modulate.r, ci->modulate.g * p_modulate.g, ci->modulate.b * p_modulate.b, ci->modulate.a * p_modulate.a);
+	Color child_modulate = ci->canvas_group ? Color(1, 1, 1, 1) : modulate;
 
 	if (modulate.a < 0.007) {
 		return;
@@ -181,10 +182,10 @@ void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transfor
 			continue;
 		}
 		if (ci->sort_y) {
-			_render_canvas_item(child_items[i], xform * child_items[i]->ysort_xform, p_clip_rect, modulate * child_items[i]->ysort_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, (Item *)child_items[i]->material_owner, canvas_group);
+			_render_canvas_item(child_items[i], xform * child_items[i]->ysort_xform, p_clip_rect, child_modulate * child_items[i]->ysort_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, (Item *)child_items[i]->material_owner, canvas_group);
 		}
 		else {
-			_render_canvas_item(child_items[i], xform, p_clip_rect, modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, p_material_owner, canvas_group);
+			_render_canvas_item(child_items[i], xform, p_clip_rect, child_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, p_material_owner, canvas_group);
 		}
 	}
 
@@ -231,10 +232,10 @@ void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transfor
 			continue;
 		}
 		if (ci->sort_y) {
-			_render_canvas_item(child_items[i], xform * child_items[i]->ysort_xform, p_clip_rect, modulate * child_items[i]->ysort_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, (Item *)child_items[i]->material_owner, canvas_group);
+			_render_canvas_item(child_items[i], xform * child_items[i]->ysort_xform, p_clip_rect, child_modulate * child_items[i]->ysort_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, (Item *)child_items[i]->material_owner, canvas_group);
 		}
 		else {
-			_render_canvas_item(child_items[i], xform, p_clip_rect, modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, p_material_owner, canvas_group);
+			_render_canvas_item(child_items[i], xform, p_clip_rect, child_modulate, p_z, z_list, z_last_list, (Item *)ci->final_clip_owner, p_material_owner, canvas_group);
 		}
 	}
 
@@ -251,6 +252,7 @@ void VisualServerCanvas::_render_canvas_item(Item *p_canvas_item, const Transfor
 			}
 		}
 		if (has_rect) {
+			ci->canvas_group_rect = ci->canvas_group_rect.grow(ci->canvas_group_fit_margin);
 			ci->global_rect_cache = ci->canvas_group_rect;
 		}
 	}
@@ -1056,11 +1058,16 @@ void VisualServerCanvas::canvas_item_set_copy_to_backbuffer(RID p_item, bool p_e
 	}
 }
 
-void VisualServerCanvas::canvas_item_set_canvas_group_mode(RID p_item, bool p_enable) {
+void VisualServerCanvas::canvas_item_set_canvas_group_mode(RID p_item, bool p_enable, float p_fit_margin, float p_clear_margin, bool p_use_mipmaps) {
 	Item *canvas_item = canvas_item_owner.getornull(p_item);
 	ERR_FAIL_COND(!canvas_item);
+	ERR_FAIL_COND(p_fit_margin < 0.0);
+	ERR_FAIL_COND(p_clear_margin < 0.0);
 
 	canvas_item->canvas_group = p_enable;
+	canvas_item->canvas_group_fit_margin = p_fit_margin;
+	canvas_item->canvas_group_clear_margin = p_clear_margin;
+	canvas_item->canvas_group_use_mipmaps = p_use_mipmaps;
 }
 
 void VisualServerCanvas::canvas_item_clear(RID p_item) {
@@ -1465,6 +1472,10 @@ bool VisualServerCanvas::free(RID p_rid) {
 			canvas_item->material->owners.erase(canvas_item);
 		}
 		*/
+
+		if (canvas_item->canvas_group_render_target.is_valid()) {
+			VSG::storage->free(canvas_item->canvas_group_render_target);
+		}
 
 		canvas_item_owner.free(p_rid);
 

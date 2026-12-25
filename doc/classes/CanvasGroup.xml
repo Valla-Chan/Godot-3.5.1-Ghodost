@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CanvasGroup" inherits="Node2D" version="3.5" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		Draws its child canvas items as a single composited group.
+	</brief_description>
+	<description>
+		[CanvasGroup] renders its child [CanvasItem] nodes into a transparent offscreen buffer, then draws that buffer as one item. This allows a material on the group to affect all its children together and prevents overlapping translucent children from blending with each other more than once.
+		[member fit_margin] expands the composited rectangle around the child items. [member clear_margin] controls the extra area cleared around the group bounds before drawing.
+		This implementation uses a viewport-sized buffer for each group. Nested or numerous groups can therefore use significant GPU memory.
+		[b]Note:[/b] Canvas groups require the GLES2 or GLES3 renderer.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+	</methods>
+	<members>
+		<member name="clear_margin" type="float" setter="set_clear_margin" getter="get_clear_margin" default="10.0">
+			Extra space, in pixels, cleared around the group bounds to avoid sampling stale pixels near the group edges.
+		</member>
+		<member name="fit_margin" type="float" setter="set_fit_margin" getter="get_fit_margin" default="10.0">
+			Extra space, in pixels, added around the group bounds when compositing.
+		</member>
+		<member name="use_mipmaps" type="bool" setter="set_use_mipmaps" getter="is_using_mipmaps" default="false">
+			If [code]true[/code], generates mipmaps for the offscreen group texture.
+		</member>
+	</members>
+	<constants>
+	</constants>
+</class>
