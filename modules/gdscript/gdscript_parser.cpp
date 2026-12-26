@@ -2134,6 +2134,85 @@ bool GDScriptParser::_reduce_export_var_type(Variant &p_value, int p_line) {
 	return false;
 }
 
+bool GDScriptParser::_parse_export_dictionary_type(PropertyInfo &r_type) {
+	DataType type;
+	int type_line = tokenizer->get_token_line();
+
+	if (tokenizer->get_token() == GDScriptTokenizer::TK_BUILT_IN_TYPE) {
+		type.has_type = true;
+		type.builtin_type = tokenizer->get_token_type();
+		if (type.builtin_type == Variant::OBJECT) {
+			type.kind = DataType::NATIVE;
+			type.native_type = "Object";
+		} else {
+			type.kind = DataType::BUILTIN;
+		}
+		tokenizer->advance();
+	} else if (tokenizer->get_token() == GDScriptTokenizer::TK_IDENTIFIER) {
+		type.has_type = true;
+		type.native_type = tokenizer->get_token_identifier();
+		bool native_type_exists = ClassDB::class_exists(type.native_type) || ClassDB::class_exists("_" + String(type.native_type));
+		type.kind = native_type_exists ? DataType::NATIVE : DataType::UNRESOLVED;
+		tokenizer->advance();
+
+		while (tokenizer->get_token() == GDScriptTokenizer::TK_PERIOD) {
+			tokenizer->advance();
+			if (tokenizer->get_token() != GDScriptTokenizer::TK_IDENTIFIER) {
+				_set_error("Expected a type name after \".\" in the Dictionary hint.", type_line);
+				return false;
+			}
+			type.native_type = String(type.native_type) + "." + String(tokenizer->get_token_identifier());
+			tokenizer->advance();
+		}
+
+		if (type.kind == DataType::UNRESOLVED) {
+			type = _resolve_type(type, type_line);
+			if (error_set) {
+				return false;
+			}
+		}
+	} else {
+		_set_error("Expected a built-in or Resource type in the Dictionary hint.", type_line);
+		return false;
+	}
+
+	while (tokenizer->get_token() == GDScriptTokenizer::TK_NEWLINE) {
+		tokenizer->advance();
+	}
+
+	if (type.kind == DataType::BUILTIN) {
+		if (type.builtin_type == Variant::NIL) {
+			_set_error("The Dictionary hint can't use null as a key or value type.", type_line);
+			return false;
+		}
+		r_type.type = type.builtin_type;
+		return true;
+	}
+
+	StringName resource_type;
+	if (type.kind == DataType::NATIVE && ClassDB::is_parent_class(type.native_type, "Resource")) {
+		resource_type = type.native_type;
+	} else if (type.kind == DataType::SCRIPT || type.kind == DataType::GDSCRIPT) {
+		if (type.script_type.is_valid()) {
+			resource_type = type.script_type->get_language()->get_global_class_name(type.script_type->get_path());
+		}
+		if (resource_type == StringName() ||
+				!ClassDB::is_parent_class(ScriptServer::get_global_class_native_base(resource_type), "Resource")) {
+			_set_error("The Dictionary hint script type must be a global Resource class.", type_line);
+			return false;
+		}
+	} else {
+		_set_error("Dictionary object hints must be native or global Resource types.", type_line);
+		return false;
+	}
+
+	r_type.type = Variant::OBJECT;
+	r_type.hint = PROPERTY_HINT_RESOURCE_TYPE;
+	r_type.hint_string = resource_type;
+	r_type.class_name = resource_type;
+	return true;
+}
+
 const Variant *GDScriptParser::_try_to_find_constant_value_for_expression(const Node *p_expr) const {
 	if (p_expr->type == Node::TYPE_CONSTANT) {
 		return &(static_cast<const ConstantNode *>(p_expr)->value);
@@ -4282,6 +4361,27 @@ void GDScriptParser::_parse_class(ClassNode *p_class) {
 							_ADVANCE_AND_CONSUME_NEWLINES;
 
 							switch (type) {
+								case Variant::DICTIONARY: {
+									PropertyInfo key_type;
+									PropertyInfo value_type;
+									if (!_parse_export_dictionary_type(key_type)) {
+										return;
+									}
+									if (tokenizer->get_token() != GDScriptTokenizer::TK_COMMA) {
+										current_export = PropertyInfo();
+										_set_error("Dictionary export hints require both a key type and a value type.");
+										return;
+									}
+									_ADVANCE_AND_CONSUME_NEWLINES;
+									if (!_parse_export_dictionary_type(value_type)) {
+										return;
+									}
+
+									current_export.hint = PROPERTY_HINT_TYPE_STRING;
+									current_export.hint_string =
+											itos(key_type.type) + "/" + itos(key_type.hint) + ":" + key_type.hint_string + ";" +
+											itos(value_type.type) + "/" + itos(value_type.hint) + ":" + value_type.hint_string;
+								} break;
 								case Variant::INT: {
 									if (tokenizer->get_token() == GDScriptTokenizer::TK_IDENTIFIER && tokenizer->get_token_identifier() == "FLAGS") {
 										_ADVANCE_AND_CONSUME_NEWLINES;
@@ -6772,6 +6872,11 @@ GDScriptParser::DataType GDScriptParser::_reduce_node_type(Node *p_node) {
 					if (op->arguments.size() != 2) {
 						_set_error("Parser bug: named index with invalid arguments.", op->line);
 						ERR_FAIL_V(DataType());
+					}
+					const Variant *constant_value = _try_to_find_constant_value_for_expression(op);
+					if (constant_value) {
+						node_type = _type_from_variant(*constant_value);
+						break;
 					}
 					if (op->arguments[1]->type != Node::TYPE_IDENTIFIER) {
 						_set_error("Parser bug: named index without identifier argument.", op->line);

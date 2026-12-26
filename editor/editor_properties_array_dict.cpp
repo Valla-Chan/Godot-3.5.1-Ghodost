@@ -897,6 +897,22 @@ void EditorPropertyDictionary::update_property() {
 		dict = dict.duplicate();
 
 		object->set_dict(dict);
+		if (key_type.type != Variant::NIL && key_type.type != Variant::OBJECT &&
+				object->get_new_item_key().get_type() == Variant::NIL) {
+			Variant::CallError ce;
+			Variant default_key = Variant::construct(key_type.type, nullptr, 0, ce);
+			if (ce.error == Variant::CallError::CALL_OK) {
+				object->set_new_item_key(default_key);
+			}
+		}
+		if (value_type.type != Variant::NIL && value_type.type != Variant::OBJECT &&
+				object->get_new_item_value().get_type() == Variant::NIL) {
+			Variant::CallError ce;
+			Variant default_value = Variant::construct(value_type.type, nullptr, 0, ce);
+			if (ce.error == Variant::CallError::CALL_OK) {
+				object->set_new_item_value(default_value);
+			}
+		}
 		VBoxContainer *add_vbox = nullptr;
 
 		for (int i = 0; i < amount + 2; i++) {
@@ -917,8 +933,19 @@ void EditorPropertyDictionary::update_property() {
 			}
 
 			EditorProperty *prop = nullptr;
+			const PropertyInfo &field_type = i == amount ? key_type : value_type;
+			Variant::Type property_type = value.get_type();
+			if (property_type == Variant::NIL && field_type.type != Variant::NIL) {
+				property_type = field_type.type;
+			}
 
-			switch (value.get_type()) {
+			if (value.get_type() == Variant::OBJECT && Object::cast_to<EncodedObjectAsID>(value)) {
+				EditorPropertyObjectID *editor = memnew(EditorPropertyObjectID);
+				editor->setup("Object");
+				prop = editor;
+			} else if (field_type.type != Variant::NIL) {
+				prop = EditorInspector::instantiate_property_editor(nullptr, property_type, "", field_type.hint, field_type.hint_string, 0);
+			} else switch (value.get_type()) {
 				case Variant::NIL: {
 					prop = memnew(EditorPropertyNil);
 
@@ -1120,20 +1147,19 @@ void EditorPropertyDictionary::update_property() {
 			}
 			hbox->add_child(prop);
 			prop->set_h_size_flags(SIZE_EXPAND_FILL);
-			Button *edit = memnew(Button);
-			edit->set_icon(get_icon("Edit", "EditorIcons"));
-			hbox->add_child(edit);
-			edit->connect("pressed", this, "_change_type", varray(edit, change_index));
-			// VALLA EDITS, DICTIONARY
-			switch (value.get_type()) {
-				case Variant::NIL: {
-				} break;
-				default: {
-					Button *remove = memnew(Button);
-					remove->set_icon(get_icon("Remove", "EditorIcons"));
-					remove->connect("pressed", this, "_remove_pressed", varray(i + offset));
-					hbox->add_child(remove);
-				}
+			bool type_is_fixed = field_type.type != Variant::NIL &&
+					(value.get_type() == Variant::NIL || value.get_type() == field_type.type);
+			if (!type_is_fixed) {
+				Button *edit = memnew(Button);
+				edit->set_icon(get_icon("Edit", "EditorIcons"));
+				hbox->add_child(edit);
+				edit->connect("pressed", this, "_change_type", varray(edit, change_index));
+			}
+			if (i < amount && value.get_type() != Variant::NIL) {
+				Button *remove = memnew(Button);
+				remove->set_icon(get_icon("Remove", "EditorIcons"));
+				remove->connect("pressed", this, "_remove_pressed", varray(i + offset));
+				hbox->add_child(remove);
 			}
 
 			prop->update_property();
@@ -1155,6 +1181,41 @@ void EditorPropertyDictionary::update_property() {
 			memdelete(vbox);
 			button_add_item = nullptr;
 			vbox = nullptr;
+		}
+	}
+}
+
+void EditorPropertyDictionary::setup(const String &p_hint_string) {
+	Vector<String> types = p_hint_string.split(";", false);
+	if (types.size() != 2) {
+		return;
+	}
+
+	PropertyInfo *type_info[2] = { &key_type, &value_type };
+	for (int i = 0; i < 2; i++) {
+		int colon = types[i].find(":");
+		int slash = types[i].find("/");
+		if (colon < 0 || slash < 0 || slash > colon) {
+			key_type = PropertyInfo();
+			value_type = PropertyInfo();
+			return;
+		}
+
+		int type = types[i].substr(0, slash).to_int();
+		int hint = types[i].substr(slash + 1, colon - slash - 1).to_int();
+		if (type <= Variant::NIL || type >= Variant::VARIANT_MAX) {
+			key_type = PropertyInfo();
+			value_type = PropertyInfo();
+			return;
+		}
+
+		type_info[i]->type = Variant::Type(type);
+		type_info[i]->hint = PropertyHint(hint);
+		type_info[i]->hint_string = types[i].substr(colon + 1, types[i].size() - colon - 1);
+		if (type_info[i]->type == Variant::OBJECT && type_info[i]->hint != PROPERTY_HINT_RESOURCE_TYPE) {
+			key_type = PropertyInfo();
+			value_type = PropertyInfo();
+			return;
 		}
 	}
 }

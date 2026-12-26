@@ -139,6 +139,8 @@ class EditorPropertyDictionary : public EditorProperty {
 	bool updating;
 
 	Ref<EditorPropertyDictionaryObject> object;
+	PropertyInfo key_type;
+	PropertyInfo value_type;
 	int page_length = 20;
 	int page_index = 0;
 	int changing_type_index;
@@ -164,6 +166,7 @@ protected:
 	void _notification(int p_what);
 
 public:
+	void setup(const String &p_hint_string);
 	virtual void update_property();
 	EditorPropertyDictionary();
 };

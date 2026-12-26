@@ -3215,6 +3215,9 @@ bool EditorInspectorDefaultPlugin::parse_property(Object *p_object, Variant::Typ
 		} break;
 		case Variant::DICTIONARY: {
 			EditorPropertyDictionary *editor = memnew(EditorPropertyDictionary);
+			if (p_hint == PROPERTY_HINT_TYPE_STRING) {
+				editor->setup(p_hint_text);
+			}
 			add_property_editor(p_path, editor);
 		} break;
 		case Variant::ARRAY: {
