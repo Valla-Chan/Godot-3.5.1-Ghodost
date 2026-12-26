@@ -441,6 +441,7 @@ public:
 
 	void save_current_script();
 	void save_all_scripts();
+	bool has_unsaved_scripts_in_scene(const String &p_scene_path) const;
 
 	void set_window_layout(Ref<ConfigFile> p_layout);
 	void get_window_layout(Ref<ConfigFile> p_layout);

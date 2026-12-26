@@ -1732,8 +1732,11 @@ void EditorNode::_quick_save_all_scenes() {
 	bool all_saved = true;
 	int current = editor_data.get_edited_scene();
 	for (int i = 0; i < editor_data.get_edited_scene_count(); i++) {
-		bool unsaved = (i == current) ? saved_version != editor_data.get_undo_redo().get_version() : editor_data.get_scene_version(i) != 0;
 		Node *scene = editor_data.get_edited_scene_root(i);
+		bool unsaved = (i == current) ? saved_version != editor_data.get_undo_redo().get_version() : editor_data.get_scene_version(i) != 0;
+		if (scene && !scene->get_filename().empty() && ScriptEditor::get_singleton()->has_unsaved_scripts_in_scene(scene->get_filename())) {
+			unsaved = true;
+		}
 		if (scene) {
 			String filename = scene->get_filename();
 			if (!filename.empty()) {
@@ -2368,10 +2371,9 @@ void EditorNode::_run(bool p_current, const String &p_custom) {
 	}
 
 	if (bool(EDITOR_GET("run/auto_save/save_before_running"))) {
-		if (unsaved_cache) {
-			Node *scene = editor_data.get_edited_scene_root();
-
-			if (scene && scene->get_filename() != "") { // Only autosave if there is a scene and if it has a path.
+		Node *scene = editor_data.get_edited_scene_root();
+		if (scene && scene->get_filename() != "") {
+			if (unsaved_cache || ScriptEditor::get_singleton()->has_unsaved_scripts_in_scene(scene->get_filename())) {
 				_save_scene_with_preview(scene->get_filename());
 			}
 		}

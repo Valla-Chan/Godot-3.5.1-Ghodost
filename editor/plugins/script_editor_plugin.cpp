@@ -2377,6 +2377,23 @@ void ScriptEditor::save_all_scripts() {
 	EditorFileSystem::get_singleton()->update_script_classes();
 }
 
+bool ScriptEditor::has_unsaved_scripts_in_scene(const String &p_scene_path) const {
+	const String scene_script_prefix = p_scene_path + "::";
+	for (int i = 0; i < tab_container->get_child_count(); i++) {
+		ScriptEditorBase *se = Object::cast_to<ScriptEditorBase>(tab_container->get_child(i));
+		if (!se || !se->is_unsaved()) {
+			continue;
+		}
+
+		RES edited_res = se->get_edited_resource();
+		if (edited_res.is_valid() && edited_res->get_path().begins_with(scene_script_prefix)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 void ScriptEditor::apply_scripts() const {
 	for (int i = 0; i < tab_container->get_child_count(); i++) {
 		ScriptEditorBase *se = Object::cast_to<ScriptEditorBase>(tab_container->get_child(i));
