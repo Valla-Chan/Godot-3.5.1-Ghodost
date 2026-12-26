@@ -32,11 +32,16 @@
 #define SHADER_EDITOR_PLUGIN_H
 
 #include "editor/code_editor.h"
+#include "editor/editor_file_dialog.h"
 #include "editor/editor_plugin.h"
+#include "scene/gui/box_container.h"
+#include "scene/gui/item_list.h"
+#include "scene/gui/line_edit.h"
 #include "scene/gui/margin_container.h"
 #include "scene/gui/menu_button.h"
-#include "scene/gui/tab_container.h"
+#include "scene/gui/split_container.h"
 #include "scene/gui/text_edit.h"
+#include "scene/gui/tool_button.h"
 #include "scene/main/timer.h"
 #include "scene/resources/shader.h"
 #include "servers/visual/shader_language.h"
@@ -68,6 +73,22 @@ class ShaderEditor : public MarginContainer {
 	GDCLASS(ShaderEditor, MarginContainer);
 
 	enum {
+		FILE_NEW = 1000,
+		FILE_OPEN,
+		FILE_OPEN_RECENT,
+		FILE_SAVE,
+		FILE_SAVE_AS,
+		FILE_SAVE_ALL,
+		FILE_COPY_PATH,
+		SHOW_IN_FILE_SYSTEM,
+		FILE_CLOSE,
+		FILE_CLOSE_ALL,
+		FILE_CLOSE_OTHERS,
+		FILE_HISTORY_PREVIOUS,
+		FILE_HISTORY_NEXT,
+	};
+
+	enum {
 
 		EDIT_UNDO,
 		EDIT_REDO,
@@ -97,7 +118,9 @@ class ShaderEditor : public MarginContainer {
 
 	MenuButton *edit_menu;
 	MenuButton *search_menu;
+	MenuButton *file_menu;
 	PopupMenu *bookmarks_menu;
+	PopupMenu *recent_shaders_menu;
 	MenuButton *help_menu;
 	PopupMenu *context_menu;
 	uint64_t idle;
@@ -105,8 +128,24 @@ class ShaderEditor : public MarginContainer {
 	GotoLineDialog *goto_line_dialog;
 	ConfirmationDialog *erase_tab_confirm;
 	ConfirmationDialog *disk_changed;
+	EditorFileDialog *file_dialog;
 
+	EditorNode *editor;
 	ShaderTextEditor *shader_editor;
+	HSplitContainer *shader_split;
+	LineEdit *filter_shaders;
+	ItemList *shader_list;
+	ToolButton *shader_back;
+	ToolButton *shader_forward;
+
+	struct ShaderHistory {
+		Ref<Shader> shader;
+		Variant state;
+	};
+
+	Vector<Ref<Shader>> recent_shaders;
+	Vector<ShaderHistory> history;
+	int history_pos;
 
 	void _menu_option(int p_option);
 	void _params_changed();
@@ -116,15 +155,39 @@ class ShaderEditor : public MarginContainer {
 
 	void _check_for_external_edit();
 	void _reload_shader_from_disk();
+	void _file_dialog_action(const String &p_file);
+	void _open_recent_shader(int p_index);
+	void _update_recent_shaders();
+	void _prepare_file_menu();
+	void _resource_saved(const Ref<Resource> &p_resource);
 
 protected:
 	void _notification(int p_what);
 	static void _bind_methods();
 	void _make_context_menu(bool p_selection, Vector2 p_position);
+	void _make_shader_list_context_menu();
 	void _text_edit_gui_input(const Ref<InputEvent> &ev);
+	void _shader_list_gui_input(const Ref<InputEvent> &ev);
 
 	void _update_bookmark_list();
 	void _bookmark_item_pressed(int p_idx);
+	void _filter_shaders_text_changed(const String &p_text);
+	void _shader_selected(int p_index);
+	void _update_shader_list();
+	void _update_history_arrows();
+	void _save_history_state();
+	void _record_recent_shader(const Ref<Shader> &p_shader);
+	void _activate_shader(const Ref<Shader> &p_shader, const Variant &p_state);
+	void _close_shader(const Ref<Shader> &p_shader);
+	void _close_all_shaders();
+	void _close_other_shaders();
+	void _save_shader(const Ref<Shader> &p_shader, bool p_save_as = false);
+	void _save_all_shaders();
+	Variant _get_shader_history_state(const Ref<Shader> &p_shader) const;
+	void _history_back();
+	void _history_forward();
+	void _navigate_to_shader(const Ref<Shader> &p_shader, const Variant &p_state);
+	void _lookup_symbol(const String &p_symbol, int p_row, int p_column);
 
 public:
 	void apply_shaders();
