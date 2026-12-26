@@ -33,6 +33,7 @@
 #include "editor/editor_node.h"
 #include "editor_scale.h"
 
+#include "core/os/input.h"
 #include "core/os/keyboard.h"
 
 float AnimationBezierTrackEdit::_bezier_h_to_pixel(float p_h) {
@@ -959,6 +960,12 @@ void AnimationBezierTrackEdit::_gui_input(const Ref<InputEvent> &p_event) {
 		float x = editor->snap_time(((mm->get_position().x - timeline->get_name_limit()) / timeline->get_zoom_scale()) + timeline->get_value());
 
 		moving_selection_offset = Vector2(x - animation->track_get_key_time(track, moving_selection_from_key), y - animation->bezier_track_get_key_value(track, moving_selection_from_key));
+		if (Input::get_singleton()->is_key_pressed(KEY_X)) {
+			moving_selection_offset.y = 0;
+		}
+		if (Input::get_singleton()->is_key_pressed(KEY_Y)) {
+			moving_selection_offset.x = 0;
+		}
 		update();
 	}
 
@@ -985,8 +992,17 @@ void AnimationBezierTrackEdit::_gui_input(const Ref<InputEvent> &p_event) {
 
 		Vector2 moving_handle_value = Vector2(x, y) - key_pos;
 
-		moving_handle_left = animation->bezier_track_get_key_in_handle(track, moving_handle_key);
-		moving_handle_right = animation->bezier_track_get_key_out_handle(track, moving_handle_key);
+		const Vector2 original_handle_left = animation->bezier_track_get_key_in_handle(track, moving_handle_key);
+		const Vector2 original_handle_right = animation->bezier_track_get_key_out_handle(track, moving_handle_key);
+		if (Input::get_singleton()->is_key_pressed(KEY_X)) {
+			moving_handle_value.y = moving_handle == -1 ? original_handle_left.y : original_handle_right.y;
+		}
+		if (Input::get_singleton()->is_key_pressed(KEY_Y)) {
+			moving_handle_value.x = moving_handle == -1 ? original_handle_left.x : original_handle_right.x;
+		}
+
+		moving_handle_left = original_handle_left;
+		moving_handle_right = original_handle_right;
 
 		if (moving_handle == -1) {
 			moving_handle_left = moving_handle_value;

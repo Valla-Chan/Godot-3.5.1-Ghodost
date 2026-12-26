@@ -126,6 +126,9 @@ void CurveEditor::on_gui_input(const Ref<InputEvent> &p_event) {
 
 				case BUTTON_LEFT:
 					_dragging = true;
+					if (_selected_tangent != TANGENT_NONE) {
+						_drag_start_control_pos = get_world_pos(get_tangent_view_pos(_selected_point, _selected_tangent));
+					}
 					break;
 			}
 		}
@@ -178,6 +181,13 @@ void CurveEditor::on_gui_input(const Ref<InputEvent> &p_event) {
 					// Drag point
 
 					Vector2 point_pos = get_world_pos(mpos).snapped(Vector2(snap_threshold, snap_threshold * curve_amplitude));
+					const Vector2 current_point_pos = curve.get_point_position(_selected_point);
+					if (Input::get_singleton()->is_key_pressed(KEY_X)) {
+						point_pos.y = current_point_pos.y;
+					}
+					if (Input::get_singleton()->is_key_pressed(KEY_Y)) {
+						point_pos.x = current_point_pos.x;
+					}
 
 					int i = curve.set_point_offset(_selected_point, point_pos.x);
 					// The index may change if the point is dragged across another one
@@ -197,7 +207,13 @@ void CurveEditor::on_gui_input(const Ref<InputEvent> &p_event) {
 					// Drag tangent
 
 					const Vector2 point_pos = curve.get_point_position(_selected_point);
-					const Vector2 control_pos = get_world_pos(mpos).snapped(Vector2(snap_threshold, snap_threshold * curve_amplitude));
+					Vector2 control_pos = get_world_pos(mpos).snapped(Vector2(snap_threshold, snap_threshold * curve_amplitude));
+					if (Input::get_singleton()->is_key_pressed(KEY_X)) {
+						control_pos.y = _drag_start_control_pos.y;
+					}
+					if (Input::get_singleton()->is_key_pressed(KEY_Y)) {
+						control_pos.x = _drag_start_control_pos.x;
+					}
 
 					Vector2 dir = (control_pos - point_pos).normalized();
 

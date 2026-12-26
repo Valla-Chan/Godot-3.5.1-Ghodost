@@ -113,6 +113,7 @@ private:
 	int _hover_point;
 	TangentIndex _selected_tangent;
 	bool _dragging;
+	Vector2 _drag_start_control_pos;
 
 	// Constant
 	float _hover_radius;
