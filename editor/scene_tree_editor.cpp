@@ -484,17 +484,31 @@ bool SceneTreeEditor::_add_nodes(Node *p_node, TreeItem *p_parent, bool p_scroll
 	}
 
 	bool keep = true;
-	// VALLA EDITS
-	switch (filter_type) {
-		case 0: {
-			keep = filter.is_subsequence_ofi(String(p_node->get_name()));
-		} break;
-		case 1: {
-			keep = filter.is_subsequence_ofi(String(p_node->get_script_class_name())) || filter.is_subsequence_ofi(String(p_node->get_class()));
-		} break;
-		case 2: {
-			keep = filter.is_subsequence_ofi(String(p_node->get_name())) || (filter.is_subsequence_ofi(String(p_node->get_script_class_name())) || filter.is_subsequence_ofi(String(p_node->get_class())));
-		} break;
+	if (!filter.empty()) {
+		Vector<String> filter_terms = filter.split(" ", false);
+		String node_name = p_node->get_name();
+		String script_class_name = p_node->get_script_class_name();
+		String node_class = p_node->get_class();
+
+		for (int i = 0; i < filter_terms.size(); i++) {
+			bool term_matches = false;
+			switch (filter_type) {
+				case 0:
+					term_matches = filter_terms[i].is_subsequence_ofi(node_name);
+					break;
+				case 1:
+					term_matches = filter_terms[i].is_subsequence_ofi(script_class_name) || filter_terms[i].is_subsequence_ofi(node_class);
+					break;
+				case 2:
+					term_matches = filter_terms[i].is_subsequence_ofi(node_name) || filter_terms[i].is_subsequence_ofi(script_class_name) || filter_terms[i].is_subsequence_ofi(node_class);
+					break;
+			}
+
+			if (!term_matches) {
+				keep = false;
+				break;
+			}
+		}
 	}
 
 	// Hide children for signal connection root node
