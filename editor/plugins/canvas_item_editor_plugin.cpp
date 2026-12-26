@@ -58,6 +58,10 @@
 
 #include <stdlib.h>
 
+Dictionary children_positions;
+Dictionary children_undo_states;
+Dictionary children_parent_transforms;
+
 // Min and Max are power of two in order to play nicely with successive increment.
 // That way, we can naturally reach a 100% zoom from boundaries.
 #define MIN_ZOOM 1. / 128
@@ -978,6 +982,24 @@ void CanvasItemEditor::_save_canvas_item_state(List<CanvasItem *> p_canvas_items
 	}
 }
 
+void CanvasItemEditor::_save_canvas_item_children_state(List<CanvasItem *> p_canvas_items) {
+	children_positions.clear();
+	children_undo_states.clear();
+	children_parent_transforms.clear();
+
+	for (List<CanvasItem *>::Element *E = p_canvas_items.front(); E; E = E->next()) {
+		CanvasItem *parent = E->get();
+		children_parent_transforms[parent] = parent->get_global_transform_with_canvas();
+		for (int i = 0; i < parent->get_child_count(); i++) {
+			CanvasItem *child = Object::cast_to<CanvasItem>(parent->get_child(i));
+			if (child) {
+				children_positions[child] = child->_edit_get_position();
+				children_undo_states[child] = child->_edit_get_state();
+			}
+		}
+	}
+}
+
 void CanvasItemEditor::_restore_canvas_item_ik_chain(CanvasItem *p_canvas_item, const List<Dictionary> *p_bones_state) {
 	CanvasItem *canvas_item = p_canvas_item;
 	for (const List<Dictionary>::Element *E = p_bones_state->front(); E; E = E->next()) {
@@ -999,7 +1021,17 @@ void CanvasItemEditor::_restore_canvas_item_state(List<CanvasItem *> p_canvas_it
 	}
 }
 
-void CanvasItemEditor::_commit_canvas_item_state(List<CanvasItem *> p_canvas_items, String action_name, bool commit_bones) {
+void CanvasItemEditor::_restore_canvas_item_children_state() {
+	Array children = children_undo_states.keys();
+	for (int i = 0; i < children.size(); i++) {
+		CanvasItem *child = Object::cast_to<CanvasItem>(children[i]);
+		if (child) {
+			child->_edit_set_state(children_undo_states[child]);
+		}
+	}
+}
+
+void CanvasItemEditor::_commit_canvas_item_state(List<CanvasItem *> p_canvas_items, String action_name, bool commit_bones, const Dictionary *p_additional_undo_states) {
 	List<CanvasItem *> modified_canvas_items;
 	for (List<CanvasItem *>::Element *E = p_canvas_items.front(); E; E = E->next()) {
 		CanvasItem *canvas_item = E->get();
@@ -1011,7 +1043,21 @@ void CanvasItemEditor::_commit_canvas_item_state(List<CanvasItem *> p_canvas_ite
 		}
 	}
 
-	if (modified_canvas_items.empty()) {
+	List<CanvasItem *> modified_additional_items;
+	if (p_additional_undo_states) {
+		Array additional_items = p_additional_undo_states->keys();
+		for (int i = 0; i < additional_items.size(); i++) {
+			CanvasItem *canvas_item = Object::cast_to<CanvasItem>(additional_items[i]);
+			if (canvas_item && !p_canvas_items.find(canvas_item)) {
+				Dictionary old_state = (*p_additional_undo_states)[canvas_item];
+				if (old_state.hash() != canvas_item->_edit_get_state().hash()) {
+					modified_additional_items.push_back(canvas_item);
+				}
+			}
+		}
+	}
+
+	if (modified_canvas_items.empty() && modified_additional_items.empty()) {
 		return;
 	}
 
@@ -1030,6 +1076,11 @@ void CanvasItemEditor::_commit_canvas_item_state(List<CanvasItem *> p_canvas_ite
 				}
 			}
 		}
+	}
+	for (List<CanvasItem *>::Element *E = modified_additional_items.front(); E; E = E->next()) {
+		CanvasItem *canvas_item = E->get();
+		undo_redo->add_do_method(canvas_item, "_edit_set_state", canvas_item->_edit_get_state());
+		undo_redo->add_undo_method(canvas_item, "_edit_set_state", (*p_additional_undo_states)[canvas_item]);
 	}
 	undo_redo->add_do_method(viewport, "update");
 	undo_redo->add_undo_method(viewport, "update");
@@ -2262,8 +2313,6 @@ bool CanvasItemEditor::_gui_input_scale(const Ref<InputEvent> &p_event) {
 	return false;
 }
 
-Dictionary children_positions;
-
 // Check if a selected object's children are also selected.
 bool CanvasItemEditor::_is_object_selected(CanvasItem *p_object) {
 	List<CanvasItem *> selection = _get_edited_canvas_items(true,false);
@@ -2319,18 +2368,7 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 					_save_canvas_item_state(drag_selection);
 				}
 
-				// store original child positions
-				children_positions.clear();
-				for (int i = 0; i < selection.size(); i++) {
-					for (int j = 0; j < selection[i]->get_child_count(); j++) {
-						CanvasItem *child = Object::cast_to<CanvasItem>(selection[i]->get_child(j));
-						if (child && !_is_object_selected(child) && !_is_node_locked(child) && _is_node_movable(child)) {
-							children_positions[child] = child->get_transform().get_origin();
-						} else if (children_positions.has(child)) {
-							children_positions.erase(child);
-						}
-					}
-				}
+				_save_canvas_item_children_state(selection);
 
 				return true;
 			}
@@ -2357,7 +2395,7 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 		*/
 
 		// Move the nodes
-		if (m.is_valid()) {
+		if (m.is_valid() || (k.is_valid() && k->get_scancode() == KEY_A)) {
 
 			// Save the ik chain for reapplying before IK solve
 			Vector<List<Dictionary>> all_bones_ik_states;
@@ -2368,8 +2406,10 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 			}
 
 			_restore_canvas_item_state(drag_selection, true);
+			_restore_canvas_item_children_state();
 
-			drag_to = transform.affine_inverse().xform(m->get_position());
+			Point2 mouse_position = m.is_valid() ? m->get_position() : viewport->get_local_mouse_position();
+			drag_to = transform.affine_inverse().xform(mouse_position);
 			Point2 previous_pos;
 			if (!drag_selection.empty()) {
 				if (drag_selection.size() == 1) {
@@ -2382,7 +2422,6 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 			bool is_alt = Input::get_singleton()->is_key_pressed(KEY_ALT);
 			bool is_shift = Input::get_singleton()->is_key_pressed(KEY_SHIFT);
 			Point2 new_pos;
-			Point2 child_offset = Vector2(0,0);
 			Vector2 packed_scene_root_offset;
 			if (drag_selection.size() == 1) {
 				packed_scene_root_offset = _get_packed_scene_root_offset(Object::cast_to<Node2D>(drag_selection[0]));
@@ -2393,7 +2432,7 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 			} else {
 				new_pos = snap_point(previous_pos + (drag_to - drag_from) - packed_scene_root_offset, SNAP_GRID | SNAP_GUIDES | SNAP_PIXEL | SNAP_NODE_PARENT | SNAP_NODE_ANCHORS | SNAP_OTHER_NODES, 0, nullptr, drag_selection) + packed_scene_root_offset;
 			}
-			bool single_axis = m->get_shift();
+			bool single_axis = m.is_valid() ? m->get_shift() : Input::get_singleton()->is_key_pressed(KEY_SHIFT);
 			if (single_axis) {
 				if (ABS(new_pos.x - previous_pos.x) > ABS(new_pos.y - previous_pos.y)) {
 					new_pos.y = previous_pos.y;
@@ -2402,11 +2441,7 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 				}
 			}
 
-			if (is_origin_only) {
-				child_offset = (previous_pos - new_pos);
-			}
-
-			bool force_no_IK = m->get_alt();
+			bool force_no_IK = m.is_valid() ? m->get_alt() : Input::get_singleton()->is_key_pressed(KEY_ALT);
 			int index = 0;
 
 			for (List<CanvasItem *>::Element *E = drag_selection.front(); E; E = E->next()) {
@@ -2428,33 +2463,30 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 						node2d->rotate(initial_leaf_node_rotation - final_leaf_node_rotation);
 
 						//manually parse out child selections if origin only
-						if (!is_origin_only || (is_origin_only && !_is_object_selected(Object::cast_to<Node2D>(node2d->get_parent()))))
+						if (!is_origin_only || !_is_object_selected(Object::cast_to<CanvasItem>(node2d->get_parent())))
 							_solve_IK(node2d, new_pos);
-						// counteract child offsets
-						if (is_origin_only) {
-							for (int i = 0; i < node2d->get_child_count(); i++) {
-								Node2D *child2d = Object::cast_to<Node2D>(node2d->get_child(i));
-								if (child2d && children_positions.has(node2d->get_child(i))) {
-									_solve_IK(child2d, Vector2(children_positions[node2d->get_child(i)]) + child_offset / canvas_item->_edit_get_scale());
-								}
-							}
-						}
 					} else {
 						//manually parse out child selections if origin only
-						if (!is_origin_only || (is_origin_only && !_is_object_selected(Object::cast_to<Node2D>(canvas_item->get_parent()))))
+						if (!is_origin_only || !_is_object_selected(Object::cast_to<CanvasItem>(canvas_item->get_parent())))
 							canvas_item->_edit_set_position(canvas_item->_edit_get_position() + xform.xform(new_pos) - xform.xform(previous_pos));
-						// counteract child offsets
-						if (is_origin_only) {
-							for (int i = 0; i < canvas_item->get_child_count(); i++) {
-								CanvasItem *canvas_child = Object::cast_to<CanvasItem>(canvas_item->get_child(i));
-								if (canvas_child && children_positions.has(canvas_item->get_child(i))) {
-									canvas_child->_edit_set_position(Vector2(children_positions[canvas_item->get_child(i)]) + child_offset / canvas_item->_edit_get_scale());
-								}
-							}
-						}
 					}
 				}
 				index++;
+			}
+
+			if (is_origin_only) {
+				for (List<CanvasItem *>::Element *E = drag_selection.front(); E; E = E->next()) {
+					CanvasItem *canvas_item = E->get();
+					Transform2D parent_start = children_parent_transforms[canvas_item];
+					Vector2 parent_delta = canvas_item->get_global_transform_with_canvas().get_origin() - parent_start.get_origin();
+					Vector2 local_delta = parent_start.basis_xform_inv(parent_delta);
+					for (int i = 0; i < canvas_item->get_child_count(); i++) {
+						CanvasItem *canvas_child = Object::cast_to<CanvasItem>(canvas_item->get_child(i));
+						if (canvas_child && children_positions.has(canvas_child) && !canvas_child->is_set_as_toplevel()) {
+							canvas_child->_edit_set_position(Vector2(children_positions[canvas_child]) - local_delta);
+						}
+					}
+				}
 			}
 			
 			return true;
@@ -2470,7 +2502,8 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 						_commit_canvas_item_state(
 							drag_selection,
 							vformat(TTR("Move %d CanvasItems"), drag_selection.size()),
-							true);
+							true,
+							&children_undo_states);
 					//} else {
 					//	_commit_canvas_item_state(
 					//		drag_selection_and_children,
@@ -2489,7 +2522,8 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 										drag_selection[0]->get_name(),
 										drag_selection[0]->_edit_get_position().x,
 										drag_selection[0]->_edit_get_position().y),
-								true);
+								true,
+								&children_undo_states);
 					//} else {
 					//	_commit_canvas_item_state(
 					//			drag_selection_and_children,
@@ -2513,6 +2547,9 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 			snap_target[1] = SNAP_TARGET_NONE;
 
 			drag_type = DRAG_NONE;
+			children_positions.clear();
+			children_undo_states.clear();
+			children_parent_transforms.clear();
 			viewport->update();
 			return true;
 		}
@@ -2520,9 +2557,13 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 		// Cancel a drag
 		if (b.is_valid() && b->get_button_index() == BUTTON_RIGHT && b->is_pressed()) {
 			_restore_canvas_item_state(drag_selection, true);
+			_restore_canvas_item_children_state();
 			snap_target[0] = SNAP_TARGET_NONE;
 			snap_target[1] = SNAP_TARGET_NONE;
 			drag_type = DRAG_NONE;
+			children_positions.clear();
+			children_undo_states.clear();
+			children_parent_transforms.clear();
 			viewport->update();
 			return true;
 		}
@@ -2812,6 +2853,7 @@ bool CanvasItemEditor::_gui_input_select(const Ref<InputEvent> &p_event) {
 					drag_type = DRAG_MOVE;
 					drag_from = click;
 					_save_canvas_item_state(drag_selection);
+					_save_canvas_item_children_state(selection2);
 				}
 				return true;
 			}
