@@ -66,6 +66,35 @@
 #define RULER_WIDTH (15 * EDSCALE)
 #define SCALE_HANDLE_DISTANCE 25
 
+static Vector2 _get_packed_scene_root_position(const Node2D *p_node) {
+	if (!p_node || p_node->get_filename() == String()) {
+		return Vector2();
+	}
+
+	Ref<SceneState> scene_state = p_node->get_scene_instance_state();
+	if (!scene_state.is_valid()) {
+		return Vector2();
+	}
+
+	int root_index = scene_state->find_node_by_path(NodePath("."));
+	if (root_index < 0) {
+		return Vector2();
+	}
+
+	bool found = false;
+	Vector2 root_position = scene_state->get_property_value(root_index, "position", found);
+	return found ? root_position : Vector2();
+}
+
+static Vector2 _get_packed_scene_root_offset(const Node2D *p_node) {
+	if (!p_node) {
+		return Vector2();
+	}
+
+	Transform2D parent_transform = p_node->get_global_transform_with_canvas() * p_node->get_transform().affine_inverse();
+	return parent_transform.basis_xform(_get_packed_scene_root_position(p_node));
+}
+
 class SnapDialog : public ConfirmationDialog {
 	GDCLASS(SnapDialog, ConfirmationDialog);
 
@@ -446,7 +475,8 @@ Point2 CanvasItemEditor::snap_point(Point2 p_target, unsigned int p_modes, unsig
 			List<CanvasItem *> selection = _get_edited_canvas_items();
 			// make this use the first selection item no matter what.
 			if (selection.size() > 0 && Object::cast_to<Node2D>(selection[0])) {
-				offset = Object::cast_to<Node2D>(selection[0])->get_global_position();
+				Node2D *node_2d = Object::cast_to<Node2D>(selection[0]);
+				offset = node_2d->get_global_transform_with_canvas().get_origin() - _get_packed_scene_root_offset(node_2d);
 			} else {
 				offset = _get_encompassing_rect_from_list(selection).position;
 			}
@@ -2353,11 +2383,15 @@ bool CanvasItemEditor::_gui_input_move(const Ref<InputEvent> &p_event) {
 			bool is_shift = Input::get_singleton()->is_key_pressed(KEY_SHIFT);
 			Point2 new_pos;
 			Point2 child_offset = Vector2(0,0);
+			Vector2 packed_scene_root_offset;
+			if (drag_selection.size() == 1) {
+				packed_scene_root_offset = _get_packed_scene_root_offset(Object::cast_to<Node2D>(drag_selection[0]));
+			}
 
 			if (is_alt) {
 				new_pos = previous_pos + (drag_to - drag_from);
 			} else {
-				new_pos = snap_point(previous_pos + (drag_to - drag_from), SNAP_GRID | SNAP_GUIDES | SNAP_PIXEL | SNAP_NODE_PARENT | SNAP_NODE_ANCHORS | SNAP_OTHER_NODES, 0, nullptr, drag_selection);
+				new_pos = snap_point(previous_pos + (drag_to - drag_from) - packed_scene_root_offset, SNAP_GRID | SNAP_GUIDES | SNAP_PIXEL | SNAP_NODE_PARENT | SNAP_NODE_ANCHORS | SNAP_OTHER_NODES, 0, nullptr, drag_selection) + packed_scene_root_offset;
 			}
 			bool single_axis = m->get_shift();
 			if (single_axis) {
@@ -3723,6 +3757,17 @@ void CanvasItemEditor::_draw_selection() {
 			viewport->draw_set_transform_matrix(simple_xform);
 			viewport->draw_texture(position_icon, -(position_icon->get_size() / 2));
 			viewport->draw_set_transform_matrix(viewport->get_transform());
+		}
+
+		if ((drag_type == DRAG_MOVE || drag_type == DRAG_KEY_MOVE) && drag_selection.size() == 1 && drag_selection[0] == canvas_item) {
+			Node2D *node_2d = Object::cast_to<Node2D>(canvas_item);
+			Vector2 packed_scene_root_offset = _get_packed_scene_root_offset(node_2d);
+			if (packed_scene_root_offset != Vector2()) {
+				Vector2 scene_origin = xform.get_origin() - transform.basis_xform(packed_scene_root_offset);
+				Color scene_origin_color = Color(0.3, 0.8, 1.0, 0.9);
+				viewport->draw_line(scene_origin, xform.get_origin(), scene_origin_color, Math::round(EDSCALE), true);
+				viewport->draw_texture(position_icon, (scene_origin - position_icon->get_size() / 2).floor(), scene_origin_color);
+			}
 		}
 
 		if (single && !item_locked && (tool == TOOL_SELECT || tool == TOOL_MOVE || tool == TOOL_SCALE || tool == TOOL_ROTATE || tool == TOOL_EDIT_PIVOT)) { //kind of sucks
