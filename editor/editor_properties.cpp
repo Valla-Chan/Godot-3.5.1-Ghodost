@@ -35,6 +35,7 @@
 #include "editor_node.h"
 #include "editor_properties_array_dict.h"
 #include "editor_scale.h"
+#include "scene/gui/range.h"
 #include "scene/main/viewport.h"
 
 ///////////////////// NULL /////////////////////////
@@ -2961,6 +2962,21 @@ bool EditorInspectorDefaultPlugin::parse_property(Object *p_object, Variant::Typ
 							lesser = true;
 						}
 					}
+				}
+
+				Range *range = Object::cast_to<Range>(p_object);
+				if (range && p_path == "value" && p_hint == PROPERTY_HINT_NONE) {
+					min = range->get_min();
+					if (range->is_greater_allowed()) {
+						max = range->get_max();
+					} else {
+						max = MAX(min, range->get_max() - range->get_page());
+					}
+					step = range->get_step();
+					hide_slider = false;
+					exp_range = range->is_ratio_exp();
+					greater = range->is_greater_allowed();
+					lesser = range->is_lesser_allowed();
 				}
 
 				editor->setup(min, max, step, hide_slider, exp_range, greater, lesser);
