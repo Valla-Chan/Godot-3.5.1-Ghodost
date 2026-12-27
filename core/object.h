@@ -648,8 +648,9 @@ public:
 	virtual String get_save_class() const { return get_class(); } //class stored when saving
 
 	virtual bool is_class(const String &p_class) const {
-		return (p_class == "Object");
+		return (p_class == get_class_static());
 	}
+	virtual bool inherits_class(const String &p_class) const;
 	virtual bool is_class_ptr(void *p_ptr) const { return get_class_ptr_static() == p_ptr; }
 
 	_FORCE_INLINE_ const StringName &get_class_name() const {

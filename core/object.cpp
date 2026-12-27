@@ -681,6 +681,22 @@ StringName Object::get_script_class_name() const {
 	return StringName();
 }
 
+bool Object::inherits_class(const String &p_class) const {
+	if (p_class == "Object") {
+		return true;
+	}
+
+	StringName script_class = get_script_class_name();
+	while (script_class && ScriptServer::is_global_class(script_class)) {
+		if (p_class == script_class) {
+			return true;
+		}
+		script_class = ScriptServer::get_global_class_base(script_class);
+	}
+
+	return false;
+}
+
 Variant Object::_call_bind(const Variant **p_args, int p_argcount, Variant::CallError &r_error) {
 	if (p_argcount < 1) {
 		r_error.error = Variant::CallError::CALL_ERROR_TOO_FEW_ARGUMENTS;
@@ -1699,6 +1715,7 @@ void Object::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_class"), &Object::get_class);
 	ClassDB::bind_method(D_METHOD("get_script_class_name"), &Object::get_script_class_name);
 	ClassDB::bind_method(D_METHOD("is_class", "class"), &Object::is_class);
+	ClassDB::bind_method(D_METHOD("inherits_class", "class"), &Object::inherits_class);
 	ClassDB::bind_method(D_METHOD("set", "property", "value"), &Object::_set_bind);
 	ClassDB::bind_method(D_METHOD("get", "property"), &Object::_get_bind);
 	ClassDB::bind_method(D_METHOD("set_indexed", "property", "value"), &Object::_set_indexed_bind);
