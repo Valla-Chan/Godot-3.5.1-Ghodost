@@ -1529,13 +1529,17 @@ void EditorPropertyVector2::_bind_methods() {
 }
 
 void EditorPropertyVector2::setup(double p_min, double p_max, double p_step, bool p_no_slider) {
+	setup(Vector2(p_min, p_min), Vector2(p_max, p_max), Vector2(p_step, p_step), p_no_slider, true, true);
+}
+
+void EditorPropertyVector2::setup(const Vector2 &p_min, const Vector2 &p_max, const Vector2 &p_step, bool p_no_slider, bool p_allow_greater, bool p_allow_lesser) {
 	for (int i = 0; i < 2; i++) {
-		spin[i]->set_min(p_min);
-		spin[i]->set_max(p_max);
-		spin[i]->set_step(p_step);
+		spin[i]->set_min(p_min[i]);
+		spin[i]->set_max(p_max[i]);
+		spin[i]->set_step(p_step[i]);
 		spin[i]->set_hide_slider(p_no_slider);
-		spin[i]->set_allow_greater(true);
-		spin[i]->set_allow_lesser(true);
+		spin[i]->set_allow_greater(p_allow_greater);
+		spin[i]->set_allow_lesser(p_allow_lesser);
 	}
 }
 
@@ -1691,13 +1695,17 @@ void EditorPropertyVector3::_bind_methods() {
 }
 
 void EditorPropertyVector3::setup(double p_min, double p_max, double p_step, bool p_no_slider) {
+	setup(Vector3(p_min, p_min, p_min), Vector3(p_max, p_max, p_max), Vector3(p_step, p_step, p_step), p_no_slider, true, true);
+}
+
+void EditorPropertyVector3::setup(const Vector3 &p_min, const Vector3 &p_max, const Vector3 &p_step, bool p_no_slider, bool p_allow_greater, bool p_allow_lesser) {
 	for (int i = 0; i < 3; i++) {
-		spin[i]->set_min(p_min);
-		spin[i]->set_max(p_max);
-		spin[i]->set_step(p_step);
+		spin[i]->set_min(p_min[i]);
+		spin[i]->set_max(p_max[i]);
+		spin[i]->set_step(p_step[i]);
 		spin[i]->set_hide_slider(p_no_slider);
-		spin[i]->set_allow_greater(true);
-		spin[i]->set_allow_lesser(true);
+		spin[i]->set_allow_greater(p_allow_greater);
+		spin[i]->set_allow_lesser(p_allow_lesser);
 	}
 }
 
@@ -2789,6 +2797,29 @@ void EditorInspectorDefaultPlugin::parse_begin(Object *p_object) {
 	//do none
 }
 
+static bool parse_vector_range_hint(const String &p_hint, int p_dimensions, Vector3 &r_min, Vector3 &r_max, Vector3 &r_step) {
+	Vector<String> ranges = p_hint.split(";");
+	if (ranges.size() < 2 || ranges.size() > 3) {
+		return false;
+	}
+
+	Vector3 *values[3] = { &r_min, &r_max, &r_step };
+	for (int i = 0; i < ranges.size(); i++) {
+		Vector<String> components = ranges[i].split(",");
+		if (components.size() != p_dimensions) {
+			return false;
+		}
+		for (int j = 0; j < p_dimensions; j++) {
+			String component = components[j].strip_edges();
+			if (!component.is_valid_float()) {
+				return false;
+			}
+			(*values[i])[j] = component.to_double();
+		}
+	}
+	return true;
+}
+
 bool EditorInspectorDefaultPlugin::parse_property(Object *p_object, Variant::Type p_type, const String &p_path, PropertyHint p_hint, const String &p_hint_text, int p_usage) {
 	double default_float_step = EDITOR_GET("interface/inspector/default_float_step");
 
@@ -3014,18 +3045,27 @@ bool EditorInspectorDefaultPlugin::parse_property(Object *p_object, Variant::Typ
 		case Variant::VECTOR2: {
 			EditorPropertyVector2 *editor = memnew(EditorPropertyVector2);
 			double min = -65535, max = 65535, step = default_float_step;
-			bool hide_slider = true;
 
-			if (p_hint == PROPERTY_HINT_RANGE && p_hint_text.get_slice_count(",") >= 2) {
-				min = p_hint_text.get_slice(",", 0).to_double();
-				max = p_hint_text.get_slice(",", 1).to_double();
-				if (p_hint_text.get_slice_count(",") >= 3) {
-					step = p_hint_text.get_slice(",", 2).to_double();
+			Vector3 vector_min(-65535, -65535, -65535);
+			Vector3 vector_max(65535, 65535, 65535);
+			Vector3 vector_step(default_float_step, default_float_step, default_float_step);
+			if (p_hint == PROPERTY_HINT_RANGE && p_hint_text.find(";") != -1 && parse_vector_range_hint(p_hint_text, 2, vector_min, vector_max, vector_step)) {
+				editor->setup(
+						Vector2(vector_min.x, vector_min.y),
+						Vector2(vector_max.x, vector_max.y),
+						Vector2(vector_step.x, vector_step.y),
+						true, false, false);
+			} else {
+				if (p_hint == PROPERTY_HINT_RANGE && p_hint_text.get_slice_count(",") >= 2) {
+					min = p_hint_text.get_slice(",", 0).to_double();
+					max = p_hint_text.get_slice(",", 1).to_double();
+					if (p_hint_text.get_slice_count(",") >= 3) {
+						step = p_hint_text.get_slice(",", 2).to_double();
+					}
 				}
-				hide_slider = false;
+				editor->setup(min, max, step, true);
 			}
 
-			editor->setup(min, max, step, hide_slider);
 			add_property_editor(p_path, editor);
 
 		} break; // 5
@@ -3049,18 +3089,23 @@ bool EditorInspectorDefaultPlugin::parse_property(Object *p_object, Variant::Typ
 		case Variant::VECTOR3: {
 			EditorPropertyVector3 *editor = memnew(EditorPropertyVector3);
 			double min = -65535, max = 65535, step = default_float_step;
-			bool hide_slider = true;
 
-			if (p_hint == PROPERTY_HINT_RANGE && p_hint_text.get_slice_count(",") >= 2) {
-				min = p_hint_text.get_slice(",", 0).to_double();
-				max = p_hint_text.get_slice(",", 1).to_double();
-				if (p_hint_text.get_slice_count(",") >= 3) {
-					step = p_hint_text.get_slice(",", 2).to_double();
+			Vector3 vector_min(-65535, -65535, -65535);
+			Vector3 vector_max(65535, 65535, 65535);
+			Vector3 vector_step(default_float_step, default_float_step, default_float_step);
+			if (p_hint == PROPERTY_HINT_RANGE && p_hint_text.find(";") != -1 && parse_vector_range_hint(p_hint_text, 3, vector_min, vector_max, vector_step)) {
+				editor->setup(vector_min, vector_max, vector_step, true, false, false);
+			} else {
+				if (p_hint == PROPERTY_HINT_RANGE && p_hint_text.get_slice_count(",") >= 2) {
+					min = p_hint_text.get_slice(",", 0).to_double();
+					max = p_hint_text.get_slice(",", 1).to_double();
+					if (p_hint_text.get_slice_count(",") >= 3) {
+						step = p_hint_text.get_slice(",", 2).to_double();
+					}
 				}
-				hide_slider = false;
+				editor->setup(min, max, step, true);
 			}
 
-			editor->setup(min, max, step, hide_slider);
 			add_property_editor(p_path, editor);
 
 		} break;

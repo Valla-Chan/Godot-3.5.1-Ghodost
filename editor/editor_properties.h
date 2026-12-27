@@ -389,6 +389,7 @@ protected:
 public:
 	virtual void update_property();
 	void setup(double p_min, double p_max, double p_step, bool p_no_slider);
+	void setup(const Vector2 &p_min, const Vector2 &p_max, const Vector2 &p_step, bool p_no_slider, bool p_allow_greater, bool p_allow_lesser);
 	EditorPropertyVector2();
 };
 
@@ -421,6 +422,7 @@ protected:
 public:
 	virtual void update_property();
 	void setup(double p_min, double p_max, double p_step, bool p_no_slider);
+	void setup(const Vector3 &p_min, const Vector3 &p_max, const Vector3 &p_step, bool p_no_slider, bool p_allow_greater, bool p_allow_lesser);
 	EditorPropertyVector3();
 };
 

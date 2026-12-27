@@ -4627,6 +4627,106 @@ void GDScriptParser::_parse_class(ClassNode *p_class) {
 									_ADVANCE_AND_CONSUME_NEWLINES;
 
 								} break;
+								case Variant::VECTOR2:
+								case Variant::VECTOR3: {
+									int dimensions = type == Variant::VECTOR2 ? 2 : 3;
+									auto parse_number = [&](double &r_value) -> bool {
+										double sign = 1.0;
+										if (tokenizer->get_token() == GDScriptTokenizer::TK_OP_SUB) {
+											sign = -1.0;
+											_ADVANCE_AND_CONSUME_NEWLINES;
+										}
+										if (tokenizer->get_token() != GDScriptTokenizer::TK_CONSTANT || !tokenizer->get_token_constant().is_num()) {
+											return false;
+										}
+										r_value = sign * double(tokenizer->get_token_constant());
+										_ADVANCE_AND_CONSUME_NEWLINES;
+										return true;
+									};
+									auto parse_range_value = [&](Vector3 &r_value) -> bool {
+										if (tokenizer->get_token() == GDScriptTokenizer::TK_BUILT_IN_TYPE && tokenizer->get_token_type() == type) {
+											_ADVANCE_AND_CONSUME_NEWLINES;
+											if (tokenizer->get_token() != GDScriptTokenizer::TK_PARENTHESIS_OPEN) {
+												return false;
+											}
+											_ADVANCE_AND_CONSUME_NEWLINES;
+											for (int i = 0; i < dimensions; i++) {
+												double component;
+												if (!parse_number(component)) {
+													return false;
+												}
+												r_value[i] = component;
+												if (i < dimensions - 1) {
+													if (tokenizer->get_token() != GDScriptTokenizer::TK_COMMA) {
+														return false;
+													}
+													_ADVANCE_AND_CONSUME_NEWLINES;
+												}
+											}
+											if (tokenizer->get_token() != GDScriptTokenizer::TK_PARENTHESIS_CLOSE) {
+												return false;
+											}
+											_ADVANCE_AND_CONSUME_NEWLINES;
+											return true;
+										}
+
+										double scalar;
+										if (!parse_number(scalar)) {
+											return false;
+										}
+										r_value = Vector3(scalar, scalar, scalar);
+										return true;
+									};
+
+									Vector3 min_value;
+									Vector3 max_value;
+									Vector3 step_value;
+									if (!parse_range_value(min_value)) {
+										current_export = PropertyInfo();
+										_set_error("Expected a number or vector value in the vector range hint.");
+										return;
+									}
+
+									bool has_step = false;
+									if (tokenizer->get_token() == GDScriptTokenizer::TK_COMMA) {
+										_ADVANCE_AND_CONSUME_NEWLINES;
+										if (!parse_range_value(max_value)) {
+											current_export = PropertyInfo();
+											_set_error("Expected a number or vector as the maximum in the vector range hint.");
+											return;
+										}
+
+										if (tokenizer->get_token() == GDScriptTokenizer::TK_COMMA) {
+											_ADVANCE_AND_CONSUME_NEWLINES;
+											if (!parse_range_value(step_value)) {
+												current_export = PropertyInfo();
+												_set_error("Expected a number or vector as the step in the vector range hint.");
+												return;
+											}
+											has_step = true;
+										}
+									} else {
+										max_value = min_value;
+										min_value = Vector3();
+									}
+
+									current_export.hint = PROPERTY_HINT_RANGE;
+									auto append_vector = [&](const Vector3 &p_value) {
+										for (int i = 0; i < dimensions; i++) {
+											if (i > 0) {
+												current_export.hint_string += ",";
+											}
+											current_export.hint_string += rtos(p_value[i]);
+										}
+									};
+									append_vector(min_value);
+									current_export.hint_string += ";";
+									append_vector(max_value);
+									if (has_step) {
+										current_export.hint_string += ";";
+										append_vector(step_value);
+									}
+								} break;
 								case Variant::STRING: {
 									if (tokenizer->get_token() == GDScriptTokenizer::TK_CONSTANT && tokenizer->get_token_constant().get_type() == Variant::STRING) {
 										//enumeration
