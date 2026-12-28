@@ -35,7 +35,6 @@
 #include "core/pair.h"
 #include "core/undo_redo.h"
 #include "editor/editor_plugin.h"
-#include "editor/editor_undo_redo_manager.h"
 #include "editor/plugins/script_editor_plugin.h"
 #include "scene/resources/texture.h"
 
@@ -119,7 +118,7 @@ public:
 		Vector<EditorHistory::History> history_stored;
 		int history_current;
 		Dictionary custom_state;
-		int history_id = -1;
+		uint64_t version;
 		NodePath live_edit_root;
 	};
 
@@ -133,11 +132,10 @@ private:
 	Map<String, Vector<CustomType>> custom_types;
 
 	List<PropertyData> clipboard;
-	EditorUndoRedoManager undo_redo;
+	UndoRedo undo_redo;
 
 	Vector<EditedScene> edited_scene;
 	int current_edited_scene;
-	int next_edited_scene_history_id;
 
 	bool _find_updated_instances(Node *p_root, Node *p_node, Set<String> &checked_paths);
 
@@ -166,7 +164,7 @@ public:
 	int get_editor_plugin_count() const;
 	EditorPlugin *get_editor_plugin(int p_idx);
 
-	EditorUndoRedoManager &get_undo_redo();
+	UndoRedo &get_undo_redo();
 
 	void save_editor_global_states();
 	void restore_editor_global_states();
@@ -190,11 +188,9 @@ public:
 	String get_scene_type(int p_idx) const;
 	void set_scene_path(int p_idx, const String &p_path);
 	Ref<Script> get_scene_root_script(int p_idx) const;
-	void set_scene_as_saved(int p_idx = -1);
-	bool is_scene_changed(int p_idx = -1);
-	int get_current_edited_scene_history_id() const;
-	int get_scene_history_id(int p_idx) const;
-	int get_scene_history_id_from_path(const String &p_path) const;
+	void set_edited_scene_version(uint64_t version, int p_scene_idx = -1);
+	uint64_t get_edited_scene_version() const;
+	uint64_t get_scene_version(int p_idx) const;
 	void set_scene_modified_time(int p_idx, uint64_t p_time);
 	uint64_t get_scene_modified_time(int p_idx) const;
 	void clear_edited_scenes();

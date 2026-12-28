@@ -320,7 +320,8 @@ void EditorNode::_update_scene_tabs() {
 			icon = EditorNode::get_singleton()->get_object_icon(type_node, "Node");
 		}
 
-		bool unsaved = editor_data.is_scene_changed(i);
+		int current = editor_data.get_edited_scene();
+		bool unsaved = (i == current) ? saved_version != editor_data.get_undo_redo().get_version() : editor_data.get_scene_version(i) != 0;
 		// if ending in number or not
 		const String last = disambiguated_scene_names[i].last();
 		if (vformat("%d", last.to_int()) == last) {
@@ -463,18 +464,14 @@ void EditorNode::_notification(int p_what) {
 				opening_prev = false;
 			}
 
-			const bool scene_unsaved = editor_data.is_scene_changed();
-			if (unsaved_cache != scene_unsaved) {
-				unsaved_cache = scene_unsaved;
+			if (unsaved_cache != (saved_version != editor_data.get_undo_redo().get_version())) {
+				unsaved_cache = (saved_version != editor_data.get_undo_redo().get_version());
 				_update_title();
 			}
 
-			const uint64_t current_version = editor_data.get_undo_redo().get_version();
-			const int current_history_id = editor_data.get_current_edited_scene_history_id();
-			if (last_checked_version != current_version || last_checked_history_id != current_history_id) {
+			if (last_checked_version != editor_data.get_undo_redo().get_version()) {
 				_update_scene_tabs();
-				last_checked_version = current_version;
-				last_checked_history_id = current_history_id;
+				last_checked_version = editor_data.get_undo_redo().get_version();
 			}
 
 			// Update the animation frame of the update spinner.
@@ -978,7 +975,7 @@ void EditorNode::_reload_modified_scenes() {
 		}
 	}
 
-	get_undo_redo()->clear_history(false, EditorUndoRedoManager::GLOBAL_HISTORY);
+	get_undo_redo()->clear_history(false);
 	set_current_scene(current_idx);
 	_update_scene_tabs();
 	disk_changed->hide();
@@ -1634,9 +1631,9 @@ void EditorNode::_save_scene(String p_file, int idx) {
 	if (err == OK) {
 		scene->set_filename(ProjectSettings::get_singleton()->localize_path(p_file));
 		if (idx < 0 || idx == editor_data.get_edited_scene()) {
-			editor_data.set_scene_as_saved(idx);
+			set_current_version(editor_data.get_undo_redo().get_version());
 		} else {
-			editor_data.set_scene_as_saved(idx);
+			editor_data.set_edited_scene_version(0, idx);
 		}
 		editor_data.set_scene_modified_time(idx, FileAccess::get_modified_time(p_file));
 
@@ -1733,9 +1730,10 @@ void EditorNode::_save_all_scenes() {
 // TODO: do we want to check when the game instance has run to do a real save after?
 void EditorNode::_quick_save_all_scenes() {
 	bool all_saved = true;
+	int current = editor_data.get_edited_scene();
 	for (int i = 0; i < editor_data.get_edited_scene_count(); i++) {
 		Node *scene = editor_data.get_edited_scene_root(i);
-		bool unsaved = editor_data.is_scene_changed(i);
+		bool unsaved = (i == current) ? saved_version != editor_data.get_undo_redo().get_version() : editor_data.get_scene_version(i) != 0;
 		if (scene && !scene->get_filename().empty() && ScriptEditor::get_singleton()->has_unsaved_scripts_in_scene(scene->get_filename())) {
 			unsaved = true;
 		}
@@ -1774,7 +1772,11 @@ void EditorNode::_mark_unsaved_scenes() {
 
 		String path = node->get_filename();
 		if (!(path == String() || FileAccess::exists(path))) {
-			editor_data.get_undo_redo().set_history_as_unsaved(editor_data.get_scene_history_id(i));
+			if (i == editor_data.get_edited_scene()) {
+				set_current_version(-1);
+			} else {
+				editor_data.set_edited_scene_version(-1, i);
+			}
 		}
 	}
 
@@ -2771,7 +2773,7 @@ void EditorNode::_menu_option_confirm(int p_option, bool p_confirmed) {
 			if (err != OK)
 				ERR_PRINT("Failed to load scene");
 			editor_data.move_edited_scene_to_index(cur_idx);
-			get_undo_redo()->clear_history(false, editor_data.get_current_edited_scene_history_id());
+			get_undo_redo()->clear_history(false);
 			scene_tabs->set_current_tab(cur_idx);
 
 		} break;
@@ -3141,7 +3143,8 @@ int EditorNode::_next_unsaved_scene(bool p_valid_filename, int p_start) {
 		if (!editor_data.get_edited_scene_root(i)) {
 			continue;
 		}
-		bool unsaved = editor_data.is_scene_changed(i);
+		int current = editor_data.get_edited_scene();
+		bool unsaved = (i == current) ? saved_version != editor_data.get_undo_redo().get_version() : editor_data.get_scene_version(i) != 0;
 		if (unsaved) {
 			String scene_filename = editor_data.get_edited_scene_root(i)->get_filename();
 			if (p_valid_filename && scene_filename.length() == 0) {
@@ -3284,7 +3287,7 @@ void EditorNode::_update_file_menu_opened() {
 	PopupMenu *pop = file_menu->get_popup();
 	pop->set_item_disabled(pop->get_item_index(FILE_OPEN_PREV), previous_scenes.empty());
 
-	EditorUndoRedoManager &undo_redo = editor_data.get_undo_redo();
+	const UndoRedo &undo_redo = editor_data.get_undo_redo();
 	pop->set_item_disabled(pop->get_item_index(EDIT_UNDO), !undo_redo.has_undo());
 	pop->set_item_disabled(pop->get_item_index(EDIT_REDO), !undo_redo.has_redo());
 }
@@ -3540,6 +3543,7 @@ void EditorNode::_remove_edited_scene(bool p_change_tab) {
 		_scene_tab_changed(new_index);
 	}
 	editor_data.remove_scene(old_index);
+	editor_data.get_undo_redo().clear_history(false);
 	_update_title();
 	_update_scene_tabs();
 }
@@ -3595,6 +3599,7 @@ Dictionary EditorNode::_get_main_scene_state() {
 	state["main_tab"] = _get_current_main_editor();
 	state["scene_tree_offset"] = scene_tree_dock->get_tree_editor()->get_scene_tree()->get_vscroll_bar()->get_value();
 	state["property_edit_offset"] = get_inspector()->get_scroll_offset();
+	state["saved_version"] = saved_version;
 	state["node_filter"] = scene_tree_dock->get_filter();
 	return state;
 }
@@ -3664,12 +3669,17 @@ void EditorNode::_set_main_scene_state(Dictionary p_state, Node *p_for_scene) {
 	editor_data.notify_edited_scene_changed();
 }
 
+void EditorNode::set_current_version(uint64_t p_version) {
+	saved_version = p_version;
+	editor_data.set_edited_scene_version(p_version);
+}
+
 bool EditorNode::is_changing_scene() const {
 	return changing_scene;
 }
 
-void EditorNode::_clear_undo_history(int p_history_id) {
-	get_undo_redo()->clear_history(false, p_history_id);
+void EditorNode::_clear_undo_history() {
+	get_undo_redo()->clear_history(false);
 }
 
 void EditorNode::set_current_scene(int p_idx) {
@@ -3683,7 +3693,7 @@ void EditorNode::set_current_scene(int p_idx) {
 			editor_folding.load_scene_folding(editor_data.get_edited_scene_root(p_idx), editor_data.get_scene_path(p_idx));
 		}
 
-		call_deferred("_clear_undo_history", editor_data.get_scene_history_id(p_idx));
+		call_deferred("_clear_undo_history");
 	}
 
 	changing_scene = true;
@@ -3697,7 +3707,6 @@ void EditorNode::set_current_scene(int p_idx) {
 
 	editor_selection->clear();
 	editor_data.set_edited_scene(p_idx);
-	unsaved_cache = editor_data.is_scene_changed();
 
 	Node *new_scene = editor_data.get_edited_scene_root();
 
@@ -3871,7 +3880,7 @@ Error EditorNode::load_scene(const String &p_scene, bool p_ignore_broken_deps, b
 	set_edited_scene(new_scene);
 	_get_scene_metadata(p_scene);
 
-	editor_data.set_scene_as_saved(idx);
+	saved_version = editor_data.get_undo_redo().get_version();
 	_update_title();
 	_update_scene_tabs();
 	_add_to_recent_scenes(lpath);
@@ -4064,7 +4073,6 @@ void EditorNode::register_editor_types() {
 	ResourceLoader::set_timestamp_on_load(true);
 	ResourceSaver::set_timestamp_on_save(true);
 
-	ClassDB::register_class<EditorUndoRedoManager>();
 	ClassDB::register_class<EditorPlugin>();
 	ClassDB::register_class<EditorImportPlugin>();
 	ClassDB::register_class<EditorScript>();
@@ -5119,7 +5127,9 @@ void EditorNode::_scene_tab_closed(int p_tab, int option) {
 		return;
 	}
 
-	bool unsaved = editor_data.is_scene_changed(p_tab);
+	bool unsaved = (p_tab == editor_data.get_edited_scene())
+			? saved_version != editor_data.get_undo_redo().get_version()
+			: editor_data.get_scene_version(p_tab) != 0;
 	if (unsaved) {
 		save_confirmation->get_ok()->set_text(TTR("Save & Close"));
 		save_confirmation->set_text(vformat(TTR("Save changes to '%s' before closing?"), scene->get_filename() != "" ? scene->get_filename() : "unsaved scene"));
@@ -5237,11 +5247,24 @@ void EditorNode::_scene_tabs_filter_changed(const int item) {
 void EditorNode::_scene_tab_changed(int p_tab) {
 	tab_preview_panel->hide();
 	
+	bool unsaved = (saved_version != editor_data.get_undo_redo().get_version());
+
 	if (p_tab == editor_data.get_edited_scene()) {
 		return; //pointless
 	}
 	last_tab = editor_data.get_edited_scene();
-	set_current_scene(p_tab);
+
+	uint64_t next_scene_version = editor_data.get_scene_version(p_tab);
+
+	editor_data.get_undo_redo().create_action(TTR("Switch Scene Tab"));
+	editor_data.get_undo_redo().add_do_method(this, "set_current_version", unsaved ? saved_version : 0);
+	editor_data.get_undo_redo().add_do_method(this, "set_current_scene", p_tab);
+	editor_data.get_undo_redo().add_do_method(this, "set_current_version", next_scene_version == 0 ? editor_data.get_undo_redo().get_version() + 1 : next_scene_version);
+
+	editor_data.get_undo_redo().add_undo_method(this, "set_current_version", next_scene_version);
+	editor_data.get_undo_redo().add_undo_method(this, "set_current_scene", editor_data.get_edited_scene());
+	editor_data.get_undo_redo().add_undo_method(this, "set_current_version", saved_version);
+	editor_data.get_undo_redo().commit_action();
 
 	emit_signal("scene_changed");
 }
@@ -5671,7 +5694,7 @@ void EditorNode::reload_scene(const String &p_path) {
 	if (scene_idx == -1) {
 		if (get_edited_scene()) {
 			//scene is not open, so at it might be instanced. We'll refresh the whole scene later.
-			editor_data.get_undo_redo().clear_history(true, EditorUndoRedoManager::GLOBAL_HISTORY);
+			editor_data.get_undo_redo().clear_history();
 		}
 		return;
 	}
@@ -5689,6 +5712,8 @@ void EditorNode::reload_scene(const String &p_path) {
 
 	//adjust index so tab is back a the previous position
 	editor_data.move_edited_scene_to_index(scene_idx);
+	get_undo_redo()->clear_history();
+
 	//recover the tab
 	scene_tabs->set_current_tab(current_tab);
 }
@@ -5921,6 +5946,7 @@ void EditorNode::_bind_methods() {
 	ClassDB::bind_method("_layout_menu_option", &EditorNode::_layout_menu_option);
 
 	ClassDB::bind_method("set_current_scene", &EditorNode::set_current_scene);
+	ClassDB::bind_method("set_current_version", &EditorNode::set_current_version);
 	ClassDB::bind_method("_scene_tab_changed", &EditorNode::_scene_tab_changed);
 	ClassDB::bind_method("_scene_tab_closed", &EditorNode::_scene_tab_closed);
 	ClassDB::bind_method("_scene_tab_hover", &EditorNode::_scene_tab_hover);
@@ -6076,7 +6102,6 @@ EditorNode::EditorNode() {
 	exiting = false;
 	dimmed = false;
 	last_checked_version = 0;
-	last_checked_history_id = -1;
 	changing_scene = false;
 	_initializing_addons = false;
 	docks_visible = true;
@@ -7340,6 +7365,7 @@ EditorNode::EditorNode() {
 	open_imported->connect("custom_action", this, "_inherit_imported");
 	gui_base->add_child(open_imported);
 
+	saved_version = 1;
 	unsaved_cache = true;
 	_last_instanced_scene = nullptr;
 

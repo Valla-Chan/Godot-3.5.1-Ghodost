@@ -258,7 +258,7 @@ void SceneTreeDock::_replace_with_branch_scene(const String &p_file, Node *base)
 		return;
 	}
 
-	EditorUndoRedoManager *undo_redo = editor->get_undo_redo();
+	UndoRedo *undo_redo = editor->get_undo_redo();
 	undo_redo->create_action(TTR("Replace with Branch Scene"));
 
 	Node *parent = base->get_parent();
@@ -1128,7 +1128,7 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				Node *node = e->get();
 				if (node) {
 					Node *root = EditorNode::get_singleton()->get_edited_scene();
-					EditorUndoRedoManager *undo_redo = &editor_data->get_undo_redo();
+					UndoRedo *undo_redo = &editor_data->get_undo_redo();
 					if (!root) {
 						break;
 					}
@@ -1196,7 +1196,7 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 			bool enabling = !first_selected->get()->is_unique_name_in_owner();
 
 			List<Node *> full_selection = editor_selection->get_full_selected_node_list();
-			EditorUndoRedoManager *undo_redo = &editor_data->get_undo_redo();
+			UndoRedo *undo_redo = &editor_data->get_undo_redo();
 
 			if (enabling) {
 				Vector<Node *> new_unique_nodes;
@@ -1512,7 +1512,7 @@ void SceneTreeDock::_notification(int p_what) {
 
 void SceneTreeDock::_node_replace_owner(Node *p_base, Node *p_node, Node *p_root, ReplaceOwnerMode p_mode) {
 	if (p_node->get_owner() == p_base && p_node != p_root) {
-		EditorUndoRedoManager *undo_redo = &editor_data->get_undo_redo();
+		UndoRedo *undo_redo = &editor_data->get_undo_redo();
 		switch (p_mode) {
 			case MODE_BIDI: {
 				bool is_unique = p_node->is_unique_name_in_owner() && p_base->get_node_or_null(UNIQUE_NODE_PREFIX + String(p_node->get_name())) != nullptr;
@@ -2200,9 +2200,9 @@ void SceneTreeDock::_delete_confirm(bool p_cut) {
 	editor->get_editor_plugins_over()->make_visible(false);
 
 	if (p_cut) {
-		editor_data->get_undo_redo().create_action(TTR("Cut Node(s)"), UndoRedo::MERGE_DISABLE, remove_list.front()->get());
+		editor_data->get_undo_redo().create_action(TTR("Cut Node(s)"));
 	} else {
-		editor_data->get_undo_redo().create_action(TTR("Remove Node(s)"), UndoRedo::MERGE_DISABLE, remove_list.front()->get());
+		editor_data->get_undo_redo().create_action(TTR("Remove Node(s)"));
 	}
 
 	bool entire_scene = false;
@@ -2509,8 +2509,8 @@ void SceneTreeDock::_create() {
 		List<Node *> selection = editor_selection->get_selected_node_list();
 		ERR_FAIL_COND(selection.size() <= 0);
 
-		EditorUndoRedoManager *ur = EditorNode::get_singleton()->get_undo_redo();
-		ur->create_action(TTR("Change type of node(s)"), UndoRedo::MERGE_DISABLE, selection.front()->get());
+		UndoRedo *ur = EditorNode::get_singleton()->get_undo_redo();
+		ur->create_action(TTR("Change type of node(s)"));
 
 		for (List<Node *>::Element *E = selection.front(); E; E = E->next()) {
 			Node *n = E->get();
@@ -2668,7 +2668,7 @@ void SceneTreeDock::replace_node(Node *p_node, Node *p_by_node, bool p_keep_prop
 	}
 	//p_remove_old was added to support undo
 	if (p_remove_old) {
-		editor_data->get_undo_redo().clear_history(true, editor_data->get_current_edited_scene_history_id());
+		editor_data->get_undo_redo().clear_history();
 	}
 	newnode->set_name(newname);
 
@@ -2704,7 +2704,7 @@ void SceneTreeDock::_import_subscene() {
 	}
 
 	import_subscene_dialog->move(parent, edited_scene);
-	editor_data->get_undo_redo().clear_history(true, editor_data->get_current_edited_scene_history_id()); //no undo for now..
+	editor_data->get_undo_redo().clear_history(); //no undo for now..
 }
 
 void SceneTreeDock::_new_scene_from(String p_file) {

@@ -44,7 +44,7 @@ class GradientTexture2DEditorRect : public Control {
 	};
 
 	Ref<GradientTexture2D> texture;
-	EditorUndoRedoManager *undo_redo = nullptr;
+	UndoRedo *undo_redo = nullptr;
 	bool snap_enabled = false;
 	float snap_size = 0;
 
@@ -75,7 +75,7 @@ class GradientTexture2DEditor : public VBoxContainer {
 	GDCLASS(GradientTexture2DEditor, VBoxContainer);
 
 	Ref<GradientTexture2D> texture;
-	EditorUndoRedoManager *undo_redo = nullptr;
+	UndoRedo *undo_redo = nullptr;
 
 	Button *reverse_button = nullptr;
 	Button *snap_button = nullptr;

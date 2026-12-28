@@ -74,7 +74,7 @@ class VisualShaderEditor : public VBoxContainer {
 	TextEdit *preview_text;
 	Label *error_text;
 
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 	Point2 saved_node_pos;
 	bool saved_node_pos_dirty;
 

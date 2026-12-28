@@ -69,7 +69,7 @@ class GroupDialog : public WindowDialog {
 
 	String selected_group;
 
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 
 	void _group_selected();
 
@@ -104,7 +104,7 @@ public:
 	};
 
 	void edit();
-	void set_undo_redo(EditorUndoRedoManager *p_undoredo) { undo_redo = p_undoredo; }
+	void set_undo_redo(UndoRedo *p_undoredo) { undo_redo = p_undoredo; }
 
 	GroupDialog();
 };
@@ -120,7 +120,7 @@ class GroupsEditor : public VBoxContainer {
 	Button *add;
 	Tree *tree;
 
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 
 	void update_tree();
 	void _add_group(const String &p_group = "");
@@ -138,7 +138,7 @@ public:
 		COPY_GROUP,
 	};
 
-	void set_undo_redo(EditorUndoRedoManager *p_undoredo) { undo_redo = p_undoredo; }
+	void set_undo_redo(UndoRedo *p_undoredo) { undo_redo = p_undoredo; }
 	void set_current(Node *p_node);
 
 	GroupsEditor();
