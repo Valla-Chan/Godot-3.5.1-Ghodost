@@ -1316,7 +1316,7 @@ void EditorInspector::cleanup_plugins() {
 	inspector_plugin_count = 0;
 }
 
-void EditorInspector::set_undo_redo(UndoRedo *p_undo_redo) {
+void EditorInspector::set_undo_redo(EditorUndoRedoManager *p_undo_redo) {
 	undo_redo = p_undo_redo;
 }
 

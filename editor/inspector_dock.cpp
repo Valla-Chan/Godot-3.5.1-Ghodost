@@ -118,7 +118,7 @@ void InspectorDock::_menu_option(int p_option) {
 				}
 			}
 
-			editor_data->get_undo_redo().clear_history();
+			editor_data->get_undo_redo().clear_history(true, editor_data->get_undo_redo().get_history_id_for_object(current));
 
 			editor->get_editor_plugins_over()->edit(nullptr);
 			editor->get_editor_plugins_over()->edit(current);

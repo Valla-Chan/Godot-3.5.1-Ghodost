@@ -235,7 +235,7 @@ bool UndoRedo::is_committing_action() const {
 	return committing > 0;
 }
 
-void UndoRedo::commit_action() {
+void UndoRedo::commit_action(bool p_execute) {
 	ERR_FAIL_COND(action_level <= 0);
 	action_level--;
 	if (action_level > 0) {
@@ -248,7 +248,7 @@ void UndoRedo::commit_action() {
 	}
 
 	committing++;
-	redo(); // perform action
+	_redo(p_execute); // perform action
 	committing--;
 	if (callback && actions.size() > 0) {
 		callback(callback_ud, actions[actions.size() - 1].name);
@@ -316,6 +316,10 @@ void UndoRedo::_process_operation_list(List<Operation>::Element *E) {
 }
 
 bool UndoRedo::redo() {
+	return _redo(true);
+}
+
+bool UndoRedo::_redo(bool p_execute) {
 	ERR_FAIL_COND_V(action_level > 0, false);
 
 	if ((current_action + 1) >= actions.size()) {
@@ -324,7 +328,9 @@ bool UndoRedo::redo() {
 
 	current_action++;
 
-	_process_operation_list(actions.write[current_action].do_ops.front());
+	if (p_execute) {
+		_process_operation_list(actions.write[current_action].do_ops.front());
+	}
 	version++;
 	emit_signal("version_changed");
 
@@ -489,7 +495,7 @@ Variant UndoRedo::_add_undo_method(const Variant **p_args, int p_argcount, Varia
 
 void UndoRedo::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("create_action", "name", "merge_mode"), &UndoRedo::create_action, DEFVAL(MERGE_DISABLE));
-	ClassDB::bind_method(D_METHOD("commit_action"), &UndoRedo::commit_action);
+	ClassDB::bind_method(D_METHOD("commit_action", "execute"), &UndoRedo::commit_action, DEFVAL(true));
 	// FIXME: Typo in "commiting", fix in 4.0 when breaking compat.
 	ClassDB::bind_method(D_METHOD("is_commiting_action"), &UndoRedo::is_committing_action);
 

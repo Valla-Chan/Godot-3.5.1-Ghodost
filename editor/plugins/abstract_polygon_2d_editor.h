@@ -94,7 +94,7 @@ protected:
 
 	int mode;
 
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 
 	virtual void _menu_option(int p_option);
 	void _wip_changed();

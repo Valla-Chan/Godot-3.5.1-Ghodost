@@ -51,7 +51,7 @@ class VisualScriptEditorSignalEdit : public Object {
 	StringName sig;
 
 public:
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 	Ref<VisualScript> script;
 
 protected:
@@ -184,7 +184,7 @@ class VisualScriptEditorVariableEdit : public Object {
 	StringName var;
 
 public:
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 	Ref<VisualScript> script;
 
 protected:

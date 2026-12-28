@@ -39,7 +39,7 @@ class CanvasItemEditor;
 class RayCast2DEditor : public Control {
 	GDCLASS(RayCast2DEditor, Control);
 
-	UndoRedo *undo_redo = nullptr;
+	EditorUndoRedoManager *undo_redo = nullptr;
 	CanvasItemEditor *canvas_item_editor = nullptr;
 	RayCast2D *node = nullptr;
 

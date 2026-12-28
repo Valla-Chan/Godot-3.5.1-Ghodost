@@ -322,9 +322,9 @@
 			</description>
 		</method>
 		<method name="get_undo_redo">
-			<return type="UndoRedo" />
+			<return type="EditorUndoRedoManager" />
 			<description>
-				Gets the undo/redo object. Most actions in the editor can be undoable, so use this object to make sure this happens when it's worth it.
+				Gets the editor's undo/redo manager. Actions are associated with the edited scene or with the global editor history based on the objects they affect.
 			</description>
 		</method>
 		<method name="get_window_layout" qualifiers="virtual">
