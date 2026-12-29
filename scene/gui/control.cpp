@@ -1192,8 +1192,13 @@ Rect2 Control::get_parent_anchorable_rect() const {
 		if (data.parent_canvas_item->get_anchorable_rect() != Rect2()) {
 			parent_rect = data.parent_canvas_item->get_anchorable_rect();
 		}
-		else if (data.parent_canvas_item->_edit_get_rect() != Rect2()) {
+#ifdef DEBUG
+		else if (Engine::get_singleton()->is_editor_hint() && data.parent_canvas_item->_edit_get_rect() != Rect2()) {
 			parent_rect = data.parent_canvas_item->_edit_get_rect();
+		}
+#endif
+		else {
+			parent_rect = get_viewport()->get_visible_rect();
 		}
 	} else {
 		parent_rect = get_viewport()->get_visible_rect();
