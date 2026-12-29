@@ -12,6 +12,12 @@
 	</description>
 	<tutorials>
 	</tutorials>
+	<method name="get_edited_object">
+			<return type="Object" />
+			<description>
+				Returns the object currently selected in this inspector.
+			</description>
+		</method>
 	<methods>
 		<method name="refresh">
 			<return type="void" />
