@@ -43,6 +43,14 @@
 #include <stdlib.h>
 
 class OS {
+public:
+	enum GraphicsDriverThreadedOptimizations {
+		GRAPHICS_DRIVER_THREADED_OPTIMIZATIONS_DISABLED,
+		GRAPHICS_DRIVER_THREADED_OPTIMIZATIONS_ENABLED,
+		GRAPHICS_DRIVER_THREADED_OPTIMIZATIONS_DEFAULT,
+	};
+
+private:
 	static OS *singleton;
 	static uint64_t target_ticks;
 	String _execpath;
@@ -65,6 +73,7 @@ class OS {
 	bool _use_vsync;
 	bool _vsync_via_compositor;
 	bool _delta_smoothing_enabled;
+	GraphicsDriverThreadedOptimizations _graphics_driver_threaded_optimizations = GRAPHICS_DRIVER_THREADED_OPTIMIZATIONS_DEFAULT;
 
 	char *last_error;
 
@@ -617,6 +626,10 @@ public:
 	virtual bool request_permission(const String &p_name) { return true; }
 	virtual bool request_permissions() { return true; }
 	virtual Vector<String> get_granted_permissions() const { return Vector<String>(); }
+
+	// Allow overrides "disable" and can be specified via the command line.
+	GraphicsDriverThreadedOptimizations _get_graphics_driver_threaded_optimizations() const { return _graphics_driver_threaded_optimizations; }
+	void _set_graphics_driver_threaded_optimizations(GraphicsDriverThreadedOptimizations p_value) { _graphics_driver_threaded_optimizations = p_value; }
 
 	virtual void process_and_drop_events() {}
 	OS();
