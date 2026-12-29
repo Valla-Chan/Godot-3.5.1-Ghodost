@@ -58,7 +58,7 @@ void Skeleton2DEditor::_menu_option(int p_option) {
 				err_dialog->popup_centered_minsize();
 				return;
 			}
-			UndoRedo *ur = EditorNode::get_singleton()->get_undo_redo();
+			EditorUndoRedoManager *ur = EditorNode::get_singleton()->get_undo_redo();
 			ur->create_action(TTR("Set Rest Pose to Bones"));
 			for (int i = 0; i < node->get_bone_count(); i++) {
 				Bone2D *bone = node->get_bone(i);
@@ -74,7 +74,7 @@ void Skeleton2DEditor::_menu_option(int p_option) {
 				err_dialog->popup_centered_minsize();
 				return;
 			}
-			UndoRedo *ur = EditorNode::get_singleton()->get_undo_redo();
+			EditorUndoRedoManager *ur = EditorNode::get_singleton()->get_undo_redo();
 			ur->create_action(TTR("Create Rest Pose from Bones"));
 			for (int i = 0; i < node->get_bone_count(); i++) {
 				Bone2D *bone = node->get_bone(i);

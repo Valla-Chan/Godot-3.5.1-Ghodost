@@ -75,7 +75,7 @@ class AnimationNodeBlendSpace1DEditor : public AnimationTreeNodeEditorPlugin {
 
 	bool updating;
 
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 
 	static AnimationNodeBlendSpace1DEditor *singleton;
 

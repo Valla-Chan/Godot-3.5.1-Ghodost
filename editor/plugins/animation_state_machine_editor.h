@@ -74,7 +74,7 @@ class AnimationNodeStateMachineEditor : public AnimationTreeNodeEditorPlugin {
 
 	bool updating;
 
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 
 	static AnimationNodeStateMachineEditor *singleton;
 

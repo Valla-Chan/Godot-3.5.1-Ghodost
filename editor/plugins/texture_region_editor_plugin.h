@@ -72,7 +72,7 @@ class TextureRegionEditor : public VBoxContainer {
 	HScrollBar *hscroll;
 
 	EditorNode *editor;
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 
 	Vector2 draw_ofs;
 	float draw_zoom;

@@ -41,7 +41,7 @@ class CanvasItemEditor;
 class Path2DEditor : public HBoxContainer {
 	GDCLASS(Path2DEditor, HBoxContainer);
 
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 
 	CanvasItemEditor *canvas_item_editor;
 	EditorNode *editor;

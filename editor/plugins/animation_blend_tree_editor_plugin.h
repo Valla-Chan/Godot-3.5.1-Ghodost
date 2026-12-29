@@ -55,7 +55,7 @@ class AnimationNodeBlendTreeEditor : public AnimationTreeNodeEditorPlugin {
 	PanelContainer *error_panel;
 	Label *error_label;
 
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 
 	AcceptDialog *filter_dialog;
 	Tree *filters;

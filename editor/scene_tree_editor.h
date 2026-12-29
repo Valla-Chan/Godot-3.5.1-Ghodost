@@ -98,7 +98,7 @@ class SceneTreeEditor : public Control {
 	bool show_enabled_subscene;
 
 	void _renamed();
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 
 	Set<Node *> marked;
 	bool marked_selectable;
@@ -141,7 +141,7 @@ public:
 	void set_filter_type(const int &p_filtertype);
 	int get_filter_type() const;
 
-	void set_undo_redo(UndoRedo *p_undo_redo) { undo_redo = p_undo_redo; };
+	void set_undo_redo(EditorUndoRedoManager *p_undo_redo) { undo_redo = p_undo_redo; };
 	void set_display_foreign_nodes(bool p_display);
 	bool get_display_foreign_nodes() const;
 

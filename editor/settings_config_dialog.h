@@ -55,7 +55,7 @@ class EditorSettingsDialog : public AcceptDialog {
 
 	Timer *timer;
 
-	UndoRedo *undo_redo;
+	EditorUndoRedoManager *undo_redo;
 	Tree *shortcuts;
 
 	ConfirmationDialog *press_a_key;
