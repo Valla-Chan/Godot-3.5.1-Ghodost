@@ -128,6 +128,13 @@ class InspectorDock : public VBoxContainer {
 	void _property_keyed(const String &p_keyed, const Variant &p_value, bool p_advance);
 	void _transform_keyed(Object *sp, const String &p_sub, const Transform &p_key);
 
+private:
+	static InspectorDock *singleton;
+
+public:
+	static InspectorDock *get_singleton() { return singleton; }
+	static EditorInspector *get_inspector_singleton() { return singleton->inspector; }
+
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);

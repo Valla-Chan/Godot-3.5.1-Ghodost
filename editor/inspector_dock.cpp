@@ -34,6 +34,9 @@
 #include "editor/editor_settings.h"
 #include "editor/plugins/animation_player_editor_plugin.h"
 
+InspectorDock *InspectorDock::singleton = nullptr;
+
+
 void InspectorDock::_prepare_menu() {
 	PopupMenu *menu = object_menu->get_popup();
 	for (int i = EditorPropertyNameProcessor::STYLE_RAW; i <= EditorPropertyNameProcessor::STYLE_LOCALIZED; i++) {
@@ -546,16 +549,17 @@ void InspectorDock::apply_script_properties(Object *p_object) {
 		return;
 	}
 
-	for (const Pair<StringName, Variant> &E : stored_properties) {
+	for (auto E = stored_properties.front(); E; E = E->next()) {
 		Variant current;
-		if (si->get(E.first, current) && current.get_type() == E.second.get_type()) {
-			si->set(E.first, E.second);
+		if (si->get(E->get().first, current) && current.get_type() == E->get().second.get_type()) {
+			si->set(E->get().first, E->get().second);
 		}
 	}
 	stored_properties.clear();
 }
 
 InspectorDock::InspectorDock(EditorNode *p_editor, EditorData &p_editor_data) {
+	singleton = this;
 	set_name("Inspector");
 	set_theme(p_editor->get_gui_base()->get_theme());
 
@@ -702,4 +706,5 @@ InspectorDock::InspectorDock(EditorNode *p_editor, EditorData &p_editor_data) {
 }
 
 InspectorDock::~InspectorDock() {
+	singleton = nullptr;
 }
