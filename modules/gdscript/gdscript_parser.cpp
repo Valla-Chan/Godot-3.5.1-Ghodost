@@ -2194,7 +2194,7 @@ bool GDScriptParser::_parse_export_dictionary_type(PropertyInfo &r_type) {
 		resource_type = type.native_type;
 	} else if (type.kind == DataType::SCRIPT || type.kind == DataType::GDSCRIPT) {
 		if (type.script_type.is_valid()) {
-			resource_type = type.script_type->get_language()->get_global_class_name(type.script_type->get_path());
+			resource_type = ScriptServer::get_global_class_name(type.script_type->get_path());
 		}
 		if (resource_type == StringName() ||
 				!ClassDB::is_parent_class(ScriptServer::get_global_class_native_base(resource_type), "Resource")) {
@@ -4909,7 +4909,7 @@ void GDScriptParser::_parse_class(ClassNode *p_class) {
 								Ref<Script> res_script = constant;
 								StringName script_class;
 								if (res_script.is_valid()) {
-									script_class = res_script->get_language()->get_global_class_name(res_script->get_path());
+									script_class = ScriptServer::get_global_class_name(res_script->get_path());
 
 									if (ClassDB::is_parent_class(ScriptServer::get_global_class_native_base(script_class), "Resource")) {
 										class_name = script_class;
@@ -5221,7 +5221,7 @@ void GDScriptParser::_parse_class(ClassNode *p_class) {
 							return;
 						}
 						Ref<Script> s = member.data_type.script_type;
-						StringName class_name = s->get_language()->get_global_class_name(s->get_path());
+						StringName class_name = ScriptServer::get_global_class_name(s->get_path());
 						if (class_name == StringName()) {
 							_set_error("Invalid script export type. The member is a script that has no global script class name.", member.line);
 							return;
