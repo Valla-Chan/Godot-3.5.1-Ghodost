@@ -64,7 +64,7 @@ class ProjectSettingsEditor : public AcceptDialog {
 	int edit_idx;
 
 	EditorData *data;
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 	SectionedInspector *globals_editor;
 
 	HBoxContainer *search_bar;

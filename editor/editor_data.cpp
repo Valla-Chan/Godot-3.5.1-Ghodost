@@ -428,7 +428,7 @@ bool EditorData::call_build() {
 	return result;
 }
 
-EditorUndoRedoManager &EditorData::get_undo_redo() {
+UndoRedo &EditorData::get_undo_redo() {
 	return undo_redo;
 }
 
@@ -507,7 +507,7 @@ int EditorData::add_edited_scene(int p_at_pos) {
 	es.path = String();
 	es.file_modified_time = 0;
 	es.history_current = -1;
-	es.history_id = next_edited_scene_history_id++;
+	es.version = 0;
 	es.live_edit_root = NodePath(String("/root"));
 
 	if (p_at_pos == edited_scene.size()) {
@@ -549,7 +549,6 @@ void EditorData::remove_scene(int p_idx) {
 		ScriptEditor::get_singleton()->close_builtin_scripts_from_scene(edited_scene[p_idx].path);
 	}
 
-	undo_redo.discard_history(edited_scene[p_idx].history_id);
 	edited_scene.remove(p_idx);
 }
 
@@ -686,41 +685,23 @@ Vector<EditorData::EditedScene> EditorData::get_edited_scenes() const {
 	return out_edited_scenes_list;
 }
 
-void EditorData::set_scene_as_saved(int p_idx) {
-	if (p_idx < 0) {
-		p_idx = current_edited_scene;
+void EditorData::set_edited_scene_version(uint64_t version, int p_scene_idx) {
+	ERR_FAIL_INDEX(current_edited_scene, edited_scene.size());
+	if (p_scene_idx < 0) {
+		edited_scene.write[current_edited_scene].version = version;
+	} else {
+		ERR_FAIL_INDEX(p_scene_idx, edited_scene.size());
+		edited_scene.write[p_scene_idx].version = version;
 	}
-	ERR_FAIL_INDEX(p_idx, edited_scene.size());
-	undo_redo.set_history_as_saved(edited_scene[p_idx].history_id);
 }
 
-bool EditorData::is_scene_changed(int p_idx) {
-	if (p_idx < 0) {
-		p_idx = current_edited_scene;
-	}
-	ERR_FAIL_INDEX_V(p_idx, edited_scene.size(), false);
-	return undo_redo.is_history_unsaved(edited_scene[p_idx].history_id);
+uint64_t EditorData::get_edited_scene_version() const {
+	ERR_FAIL_INDEX_V(current_edited_scene, edited_scene.size(), 0);
+	return edited_scene[current_edited_scene].version;
 }
-
-int EditorData::get_current_edited_scene_history_id() const {
-	if (current_edited_scene < 0 || current_edited_scene >= edited_scene.size()) {
-		return 0;
-	}
-	return edited_scene[current_edited_scene].history_id;
-}
-
-int EditorData::get_scene_history_id(int p_idx) const {
+uint64_t EditorData::get_scene_version(int p_idx) const {
 	ERR_FAIL_INDEX_V(p_idx, edited_scene.size(), 0);
-	return edited_scene[p_idx].history_id;
-}
-
-int EditorData::get_scene_history_id_from_path(const String &p_path) const {
-	for (int i = 0; i < edited_scene.size(); i++) {
-		if (edited_scene[i].path == p_path) {
-			return edited_scene[i].history_id;
-		}
-	}
-	return 0;
+	return edited_scene[p_idx].version;
 }
 
 void EditorData::set_scene_modified_time(int p_idx, uint64_t p_time) {
@@ -871,7 +852,6 @@ void EditorData::clear_edited_scenes() {
 		if (edited_scene[i].root) {
 			memdelete(edited_scene[i].root);
 		}
-		undo_redo.discard_history(edited_scene[i].history_id);
 	}
 	edited_scene.clear();
 }
@@ -1054,10 +1034,8 @@ void EditorData::script_class_load_icon_paths() {
 	}
 }
 
-EditorData::EditorData() :
-		undo_redo(this) {
+EditorData::EditorData() {
 	current_edited_scene = -1;
-	next_edited_scene_history_id = 1;
 
 	//load_imported_scenes_from_globals();
 	script_class_load_icon_paths();

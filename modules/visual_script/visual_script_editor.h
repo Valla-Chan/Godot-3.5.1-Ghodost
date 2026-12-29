@@ -112,7 +112,7 @@ class VisualScriptEditor : public ScriptEditorBase {
 
 	CustomPropertyEditor *default_value_edit;
 
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 
 	Tree *members;
 	PopupDialog *function_name_edit;

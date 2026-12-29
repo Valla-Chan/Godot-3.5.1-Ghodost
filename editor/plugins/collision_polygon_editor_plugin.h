@@ -43,7 +43,7 @@ class CanvasItemEditor;
 class Polygon3DEditor : public HBoxContainer {
 	GDCLASS(Polygon3DEditor, HBoxContainer);
 
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 	enum Mode {
 
 		MODE_CREATE,

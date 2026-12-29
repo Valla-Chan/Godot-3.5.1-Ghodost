@@ -77,7 +77,7 @@ class TileMapEditor : public VBoxContainer {
 	Vector2 manual_position;
 
 	EditorNode *editor;
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 	Control *canvas_item_editor_viewport;
 
 	LineEdit *search_box;

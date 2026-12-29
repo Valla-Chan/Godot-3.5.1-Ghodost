@@ -623,7 +623,7 @@ public:
 		}
 	}
 
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 	Ref<Animation> animation;
 	int track;
 	float key_ofs;
@@ -1280,7 +1280,7 @@ public:
 
 	bool use_fps;
 
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 
 	void notify_change() {
 		_change_notify();
@@ -1588,7 +1588,7 @@ Size2 AnimationTimelineEdit::get_minimum_size() const {
 	return ms;
 }
 
-void AnimationTimelineEdit::set_undo_redo(EditorUndoRedoManager *p_undo_redo) {
+void AnimationTimelineEdit::set_undo_redo(UndoRedo *p_undo_redo) {
 	undo_redo = p_undo_redo;
 }
 
@@ -2347,7 +2347,7 @@ Size2 AnimationTrackEdit::get_minimum_size() const {
 	return Vector2(1, max_h + separation);
 }
 
-void AnimationTrackEdit::set_undo_redo(EditorUndoRedoManager *p_undo_redo) {
+void AnimationTrackEdit::set_undo_redo(UndoRedo *p_undo_redo) {
 	undo_redo = p_undo_redo;
 }
 
@@ -3319,7 +3319,7 @@ void AnimationTrackEditor::_timeline_changed(float p_new_pos, bool p_drag) {
 void AnimationTrackEditor::_track_remove_request(int p_track) {
 	int idx = p_track;
 	if (idx >= 0 && idx < animation->get_track_count()) {
-		undo_redo->create_action(TTR("Remove Anim Track"), UndoRedo::MERGE_DISABLE, animation.ptr());
+		undo_redo->create_action(TTR("Remove Anim Track"));
 		undo_redo->add_do_method(this, "_clear_selection", false);
 		undo_redo->add_do_method(animation.ptr(), "remove_track", idx);
 		undo_redo->add_undo_method(animation.ptr(), "add_track", animation->track_get_type(idx), idx);
@@ -5624,7 +5624,7 @@ void AnimationTrackEditor::_edit_menu_pressed(int p_option) {
 		case EDIT_OPTIMIZE_ANIMATION_CONFIRM: {
 			animation->optimize(optimize_linear_error->get_value(), optimize_angular_error->get_value(), optimize_max_angle->get_value());
 			_update_tracks();
-			undo_redo->clear_history(true, undo_redo->get_history_id_for_object(animation.ptr()));
+			undo_redo->clear_history();
 
 		} break;
 		case EDIT_CLEAN_UP_ANIMATION: {
@@ -5692,7 +5692,7 @@ void AnimationTrackEditor::_cleanup_animation(Ref<Animation> p_animation) {
 		}
 	}
 
-	undo_redo->clear_history(true, undo_redo->get_history_id_for_object(p_animation.ptr()));
+	undo_redo->clear_history();
 	_update_tracks();
 }
 

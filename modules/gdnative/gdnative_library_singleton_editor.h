@@ -40,7 +40,7 @@ class GDNativeLibrarySingletonEditor : public VBoxContainer {
 
 private:
 	Tree *libraries;
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 
 	bool updating;
 

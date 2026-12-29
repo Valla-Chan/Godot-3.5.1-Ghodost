@@ -67,7 +67,7 @@ class CollisionShape2DEditor : public Control {
 	};
 
 	EditorNode *editor;
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 	CanvasItemEditor *canvas_item_editor;
 
 	Node2D *node;

@@ -68,7 +68,7 @@ class GridMapEditor : public VBoxContainer {
 		DISPLAY_LIST
 	};
 
-	EditorUndoRedoManager *undo_redo;
+	UndoRedo *undo_redo;
 	InputAction input_action;
 	Panel *panel;
 	MenuButton *options;
