@@ -41,12 +41,15 @@
 #include "scene/gui/tool_button.h"
 #include "servers/audio/audio_stream.h"
 
+class CheckBox;
+
 class EditorQuickOpen : public ConfirmationDialog {
 	GDCLASS(EditorQuickOpen, ConfirmationDialog);
 
 	TextureRect *img_preview;
 	ColorRect *waveform_preview;
 	LineEdit *search_box;
+	CheckBox *include_addons;
 	Tree *search_options;
 	AudioStreamPlayer *audio_player;
 	Control *audio_controls;
@@ -57,8 +60,10 @@ class EditorQuickOpen : public ConfirmationDialog {
 	bool exact_type_match = false;
 	StringName ei;
 	StringName ot;
+	Map<String, Pair<uint64_t, Ref<Texture>>> image_icon_cache;
 
 	void _update_search();
+	void _addons_toggled(bool p_pressed);
 	bool _is_audio_filter() const;
 	void _draw_audio_preview();
 	void _play_audio();

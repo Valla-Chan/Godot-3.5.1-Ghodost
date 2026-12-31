@@ -34,6 +34,7 @@
 #include "editor/audio_stream_preview.h"
 #include "editor_node.h"
 #include "scene/gui/center_container.h"
+#include "scene/gui/check_box.h"
 
 #include "core/os/keyboard.h"
 
@@ -155,6 +156,13 @@ void EditorQuickOpen::_parse_fs(EditorFileSystemDirectory *efsd, Vector<Pair<Str
 	for (int i = 0; i < efsd->get_file_count(); i++) {
 		String file = efsd->get_file_path(i);
 		file = file.substr(6, file.length());
+		if (!include_addons->is_pressed()) {
+			String addons_path = ProjectSettings::get_singleton()->get("application/config/addons");
+			addons_path = addons_path.trim_prefix("res://");
+			if (file.find(addons_path, 0) != -1) {
+				continue;
+			}
+		}
 
 		StringName file_type = efsd->get_file_type(i);
 		// Iterate all possible base types.
@@ -191,14 +199,26 @@ void EditorQuickOpen::_parse_fs(EditorFileSystemDirectory *efsd, Vector<Pair<Str
 				pair.first = file;
 				StringName icon_name = search_options->has_icon(file_type, ei) ? file_type : ot;
 				pair.second = search_options->get_icon(icon_name, ei);
-				// Load image from texture if possible
-				Ref<Image> iconimage = memnew(Image);
-				Error err = ImageLoader::load_image(efsd->get_file_path(i), iconimage, nullptr, true);
-				if (err == OK) {
-					Ref<ImageTexture> icontexture = memnew(ImageTexture);
-					icontexture->create_from_image(iconimage,0);
-					icontexture->set_size_override(Size2(24,24));
-					pair.second = icontexture;
+				if (ImageLoader::recognize(file.get_extension())) {
+					uint64_t modified_time = efsd->get_file_modified_time(i);
+					if (image_icon_cache.has(file) && image_icon_cache[file].first == modified_time) {
+						if (image_icon_cache[file].second.is_valid()) {
+							pair.second = image_icon_cache[file].second;
+						}
+					} else {
+						Pair<uint64_t, Ref<Texture>> cached_icon;
+						cached_icon.first = modified_time;
+						Ref<Image> iconimage = memnew(Image);
+						Error err = ImageLoader::load_image(efsd->get_file_path(i), iconimage, nullptr, true);
+						if (err == OK) {
+							Ref<ImageTexture> icontexture = memnew(ImageTexture);
+							icontexture->create_from_image(iconimage, 0);
+							icontexture->set_size_override(Size2(24, 24));
+							cached_icon.second = icontexture;
+							pair.second = icontexture;
+						}
+						image_icon_cache[file] = cached_icon;
+					}
 				}
 				// Create pair
 				list.push_back(pair);
@@ -412,6 +432,7 @@ void EditorQuickOpen::_notification(int p_what) {
 		case NOTIFICATION_VISIBILITY_CHANGED: {
 			if (!is_visible_in_tree()) {
 				_stop_audio();
+				image_icon_cache.clear();
 			}
 		} break;
 		case NOTIFICATION_EXIT_TREE: {
@@ -435,8 +456,13 @@ void EditorQuickOpen::_bind_methods() {
 	//ClassDB::bind_method(D_METHOD("_selected_multi", "item", "column", "selected"), &EditorQuickOpen::_selected_multi, DEFVAL(0), DEFVAL(true));
 	ClassDB::bind_method(D_METHOD("_confirmed"), &EditorQuickOpen::_confirmed);
 	ClassDB::bind_method(D_METHOD("_sbox_input"), &EditorQuickOpen::_sbox_input);
+	ClassDB::bind_method(D_METHOD("_addons_toggled"), &EditorQuickOpen::_addons_toggled);
 
 	ADD_SIGNAL(MethodInfo("quick_open"));
+}
+
+void EditorQuickOpen::_addons_toggled(bool) {
+	_update_search();
 }
 
 EditorQuickOpen::EditorQuickOpen() {
@@ -445,11 +471,19 @@ EditorQuickOpen::EditorQuickOpen() {
 	VBoxContainer *preview_vbox = memnew(VBoxContainer);
 	add_child(vbc);
 
+	HBoxContainer *hbc_margin = memnew(HBoxContainer);
+	vbc->add_margin_child(TTR("Search:"), hbc_margin);
 
 	search_box = memnew(LineEdit);
+	search_box->set_h_size_flags(SIZE_EXPAND_FILL);
 	search_box->connect("text_changed", this, "_text_changed");
 	search_box->connect("gui_input", this, "_sbox_input");
-	vbc->add_margin_child(TTR("Search:"), search_box);
+	hbc_margin->add_child(search_box);
+
+	include_addons = memnew(CheckBox);
+	include_addons->set_text(TTR("Include addons"));
+	include_addons->connect("toggled", this, "_addons_toggled");
+	hbc_margin->add_child(include_addons);
 
 	hbc->set_h_size_flags(SIZE_EXPAND_FILL);
 	hbc->set_v_size_flags(SIZE_EXPAND_FILL);
