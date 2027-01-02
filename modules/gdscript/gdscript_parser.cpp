@@ -5129,6 +5129,9 @@ void GDScriptParser::_parse_class(ClassNode *p_class) {
 				// variable declaration and (eventual) initialization
 
 				ClassNode::Member member;
+#ifdef TOOLS_ENABLED
+				int declaration_line = tokenizer->get_token_line();
+#endif
 
 				bool autoexport = tokenizer->get_token(-1) == GDScriptTokenizer::TK_PR_EXPORT;
 				if (current_export.type != Variant::NIL) {
@@ -5150,6 +5153,9 @@ void GDScriptParser::_parse_class(ClassNode *p_class) {
 				member.line = tokenizer->get_token_line();
 				member.usages = 0;
 				member.rpc_mode = rpc_mode;
+#ifdef TOOLS_ENABLED
+				member.doc_description = _get_doc_comment(declaration_line - 1);
+#endif
 
 				if (current_class->constant_expressions.has(member.identifier)) {
 					_set_error("A constant named \"" + String(member.identifier) + "\" already exists in this class (at line: " +
@@ -9011,6 +9017,26 @@ void GDScriptParser::_add_warning(int p_code, int p_line, const Vector<String> &
 	}
 }
 #endif // DEBUG_ENABLED
+
+#ifdef TOOLS_ENABLED
+String GDScriptParser::_get_doc_comment(int p_line) const {
+	const Map<int, String> &comment_map = tokenizer->get_comments();
+	int first_line = p_line;
+	while (comment_map.has(first_line) && comment_map[first_line].begins_with("##")) {
+		first_line--;
+	}
+
+	String description;
+	for (int line = first_line + 1; line <= p_line; line++) {
+		String doc_line = comment_map[line].substr(2).strip_edges();
+		if (!description.empty()) {
+			description += " ";
+		}
+		description += doc_line;
+	}
+	return description;
+}
+#endif
 
 String GDScriptParser::get_error() const {
 	return error;

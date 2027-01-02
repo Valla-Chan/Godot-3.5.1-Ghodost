@@ -303,6 +303,22 @@ bool GDScript::get_property_default_value(const StringName &p_property, Variant 
 	return false;
 }
 
+#ifdef TOOLS_ENABLED
+String GDScript::get_member_documentation(const StringName &p_member) const {
+	const Map<StringName, String>::Element *E = member_documentation.find(p_member);
+	if (E) {
+		return E->get();
+	}
+	if (_base) {
+		return _base->get_member_documentation(p_member);
+	}
+	if (base_cache.is_valid()) {
+		return base_cache->get_member_documentation(p_member);
+	}
+	return String();
+}
+#endif
+
 ScriptInstance *GDScript::instance_create(Object *p_this) {
 	GDScript *top = this;
 	while (top->_base) {

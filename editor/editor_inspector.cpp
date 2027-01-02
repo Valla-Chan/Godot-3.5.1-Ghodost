@@ -1725,6 +1725,16 @@ void EditorInspector::update_tree() {
 			}
 
 			doc_hint = descr;
+			ScriptInstance *script_instance = object->get_script_instance();
+			if (script_instance) {
+				Ref<Script> script = script_instance->get_script();
+				if (script.is_valid()) {
+					String script_description = script->get_member_documentation(p.name);
+					if (!script_description.empty()) {
+						doc_hint = script_description;
+					}
+				}
+			}
 		}
 
 		for (List<Ref<EditorInspectorPlugin>>::Element *E = valid_plugins.front(); E; E = E->next()) {

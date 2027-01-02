@@ -498,13 +498,13 @@ void GDScriptTokenizerText::_advance() {
 				INCPOS(1);
 				continue;
 			case '#': { // line comment skip
-#ifdef DEBUG_ENABLED
+#if defined(DEBUG_ENABLED) || defined(TOOLS_ENABLED)
 				String comment;
-#endif // DEBUG_ENABLED
+#endif
 				while (GETCHAR(0) != '\n') {
-#ifdef DEBUG_ENABLED
+#if defined(DEBUG_ENABLED) || defined(TOOLS_ENABLED)
 					comment += GETCHAR(0);
-#endif // DEBUG_ENABLED
+#endif
 					code_pos++;
 					if (GETCHAR(0) == 0) { //end of file
 						//_make_error("Unterminated Comment");
@@ -512,6 +512,18 @@ void GDScriptTokenizerText::_advance() {
 						return;
 					}
 				}
+#ifdef TOOLS_ENABLED
+				bool is_line_comment = true;
+				for (int i = code_pos - comment.length() - 1; i >= 0 && _code[i] != '\n'; i--) {
+					if (_code[i] != ' ' && _code[i] != '\t' && _code[i] != '\r') {
+						is_line_comment = false;
+						break;
+					}
+				}
+				if (is_line_comment && comment.begins_with("##")) {
+					comments[line] = comment;
+				}
+#endif // TOOLS_ENABLED
 #ifdef DEBUG_ENABLED
 				String comment_content = comment.trim_prefix("#").trim_prefix(" ");
 				if (comment_content.begins_with("warning-ignore:")) {
@@ -1056,6 +1068,9 @@ void GDScriptTokenizerText::_advance() {
 
 void GDScriptTokenizerText::set_code(const String &p_code) {
 	code = p_code;
+#ifdef TOOLS_ENABLED
+	comments.clear();
+#endif
 	len = p_code.length();
 	if (len) {
 		_code = &code[0];

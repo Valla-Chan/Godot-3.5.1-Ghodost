@@ -31,6 +31,7 @@
 #ifndef GDSCRIPT_TOKENIZER_H
 #define GDSCRIPT_TOKENIZER_H
 
+#include "core/map.h"
 #include "core/pair.h"
 #include "core/string_name.h"
 #include "core/ustring.h"
@@ -153,6 +154,9 @@ protected:
 	};
 
 	static const char *token_names[TK_MAX];
+#ifdef TOOLS_ENABLED
+	Map<int, String> comments;
+#endif
 
 public:
 	static const char *get_token_name(Token p_token);
@@ -171,6 +175,9 @@ public:
 	virtual int get_token_line_tab_indent(int p_offset = 0) const = 0;
 	virtual String get_token_error(int p_offset = 0) const = 0;
 	virtual void advance(int p_amount = 1) = 0;
+#ifdef TOOLS_ENABLED
+	const Map<int, String> &get_comments() const { return comments; }
+#endif
 #ifdef DEBUG_ENABLED
 	virtual const Vector<Pair<int, String>> &get_warning_skips() const = 0;
 	virtual const Set<String> &get_warning_global_skips() const = 0;

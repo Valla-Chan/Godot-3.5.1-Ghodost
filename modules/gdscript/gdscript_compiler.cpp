@@ -1893,6 +1893,9 @@ Error GDScriptCompiler::_parse_class_level(GDScript *p_script, const GDScriptPar
 	p_script->member_info.clear();
 	p_script->_signals.clear();
 	p_script->initializer = nullptr;
+#ifdef TOOLS_ENABLED
+	p_script->member_documentation.clear();
+#endif
 
 	p_script->tool = p_class->tool;
 	p_script->name = p_class->name;
@@ -1970,6 +1973,7 @@ Error GDScriptCompiler::_parse_class_level(GDScript *p_script, const GDScriptPar
 
 #ifdef TOOLS_ENABLED
 		p_script->member_lines[name] = p_class->variables[i].line;
+		p_script->member_documentation[name] = p_class->variables[i].doc_description;
 #endif
 	}
 

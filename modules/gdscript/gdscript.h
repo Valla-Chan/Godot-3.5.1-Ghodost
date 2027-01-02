@@ -88,6 +88,7 @@ class GDScript : public Script {
 	Map<StringName, int> member_lines;
 
 	Map<StringName, Variant> member_default_values;
+	Map<StringName, String> member_documentation;
 
 	List<PropertyInfo> members_cache;
 	Map<StringName, Variant> member_default_values_cache;
@@ -201,6 +202,9 @@ public:
 	virtual MethodInfo get_method_info(const StringName &p_method) const;
 
 	virtual void get_script_property_list(List<PropertyInfo> *p_list) const;
+#ifdef TOOLS_ENABLED
+	virtual String get_member_documentation(const StringName &p_member) const;
+#endif
 
 	virtual ScriptLanguage *get_language() const;
 
